@@ -1,0 +1,79 @@
+#pragma kernel ScatterGrass
+
+struct GrassInstance
+{
+    float3 pos;
+    float scale;
+    float yaw;
+    float seed;
+};
+
+AppendStructuredBuffer<GrassInstance> _VisibleInstances;
+Texture2D<float2> _MeadowHeightMaskTex;
+SamplerState sampler_LinearClamp;
+
+int _GridRes;
+int2 _OriginCell;
+float _CellSize;
+float4 _TerrainBounds; // xy = originXZ, zw = invSizeXZ
+float3 _CameraPos;
+float4 _FrustumPlanes[6];
+float _MaxDist;
+float _FadeStart;
+
+float Hash21(float2 p)
+{
+    p = frac(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return frac(p.x * p.y);
+}
+
+bool InFrustum(float3 center, float radius)
+{
+    [unroll]
+    for (int i = 0; i < 6; i++)
+    {
+        if (dot(_FrustumPlanes[i].xyz, center) + _FrustumPlanes[i].w < -radius)
+            return false;
+    }
+    return true;
+}
+
+[numthreads(8, 8, 1)]
+void ScatterGrass(uint3 tid : SV_DispatchThreadID)
+{
+    if ((int)tid.x >= _GridRes || (int)tid.y >= _GridRes) return;
+
+    int2 cell = _OriginCell + int2(tid.xy);
+    float2 cf = float2(cell);
+    float h0 = Hash21(cf + float2(1.7, 9.2));
+    float h1 = Hash21(cf + float2(8.3, 2.8));
+    float h2 = Hash21(cf + float2(4.1, 6.5));
+    float h3 = Hash21(cf + float2(11.9, 3.4));
+
+    float2 worldXZ = (cf + 0.15 + float2(h0, h1) * 0.70) * _CellSize;
+    float2 uv = (worldXZ - _TerrainBounds.xy) * _TerrainBounds.zw;
+    if (any(uv < 0.0) || any(uv > 1.0)) return;
+
+    float2 hm = _MeadowHeightMaskTex.SampleLevel(sampler_LinearClamp, uv, 0);
+    float worldY = hm.x;
+    float mask = hm.y;
+    if (mask < 0.25) return;
+
+    float dist = length(worldXZ - _CameraPos.xz);
+    if (dist > _MaxDist) return;
+
+    float3 worldPos = float3(worldXZ.x, worldY - 0.03, worldXZ.y);
+    if (!InFrustum(worldPos + float3(0.0, 0.35, 0.0), 1.85)) return;
+
+    float fade = 1.0 - smoothstep(_FadeStart, _MaxDist, dist);
+    float scale = lerp(0.86, 1.24, h2) * fade * smoothstep(0.25, 0.85, mask);
+    if (scale < 0.08) return;
+
+    GrassInstance inst;
+    inst.pos = worldPos;
+    inst.scale = scale;
+    inst.yaw = h1 * 6.2831853;
+    inst.seed = h3;
+    _VisibleInstances.Append(inst);
+}

@@ -50,7 +50,7 @@ namespace Xianxia.Editor
 
             string matPath = TerrainDir + "/Mat_XianxiaTerrain.mat";
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-            Shader terrainShader = Shader.Find("Universal Render Pipeline/Terrain/Lit");
+            Shader terrainShader = Shader.Find("Xianxia/URP/MeadowStylizedTerrain");
             if (mat == null)
             {
                 mat = new Material(terrainShader);
@@ -60,8 +60,8 @@ namespace Xianxia.Editor
             {
                 mat.shader = terrainShader;
             }
-            mat.SetFloat("_EnableInstancedPerPixelNormal", 1f);
-            mat.EnableKeyword("_TERRAIN_INSTANCED_PERPIXEL_NORMAL");
+            mat.SetFloat("_Smoothness", 0.08f);
+            mat.SetFloat("_ExteriorDimStrength", 1.0f);
             EditorUtility.SetDirty(mat);
 
             GameObject go = Terrain.CreateTerrainGameObject(data);
@@ -70,7 +70,7 @@ namespace Xianxia.Editor
             go.transform.position = Origin;
 
             Terrain terrain = go.GetComponent<Terrain>();
-            terrain.drawInstanced = true;
+            terrain.drawInstanced = false;
             terrain.heightmapPixelError = 3f;
             terrain.basemapDistance = 250f;
             terrain.shadowCastingMode = ShadowCastingMode.On;

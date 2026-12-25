@@ -31,6 +31,13 @@ namespace Xianxia.Editor
             var windCtrl = seaGo.AddComponent<FluidWindFieldController>();
             windCtrl.fluidCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/FluidWind2D.compute");
 
+            seaGo.AddComponent<MeadowSeasonController>();
+            var velvet = seaGo.AddComponent<VelvetGrassFieldRenderer>();
+            velvet.scatterCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/VelvetGrassScatter.compute");
+            velvet.patchMesh = M3VelvetGrassMeshGen.EnsurePatchMesh();
+            velvet.grassMaterial = EnsureVelvetGrassMaterial();
+            velvet.terrain = terrain;
+
             var forest = new GameObject("InkWashForest").transform;
             forest.SetParent(envRoot, false);
             PlaceHeroTrees(forest, terrain, meshes.trunk, meshes.broadleaf, meshes.willow, meshes.pine, mats.trunk, mats.leafBroad, mats.leafWillow, mats.leafPine);
@@ -183,6 +190,24 @@ namespace Xianxia.Editor
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             return ps;
+        }
+
+        private static Material EnsureVelvetGrassMaterial()
+        {
+            string matPath = MatDir + "/Mat_VelvetGrass.mat";
+            Shader sh = Shader.Find("Xianxia/URP/VelvetGrassLit");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, matPath); } else m.shader = sh;
+            m.SetVector("_WindDirXZ", new Vector4(0.92f, 0.39f, 0f, 0f));
+            m.SetFloat("_WindWaveFreq", 0.22f);
+            m.SetFloat("_WindWaveSpeed", 2.15f);
+            m.SetFloat("_BaseBendStrength", 0.28f);
+            m.SetFloat("_FluidBendScale", 1.05f);
+            m.SetFloat("_InteractorBend", 1.45f);
+            m.SetFloat("_TranslucencyStrength", 0.38f);
+            m.SetFloat("_ExteriorDimStrength", 1.0f);
+            EditorUtility.SetDirty(m);
+            return m;
         }
     }
 }

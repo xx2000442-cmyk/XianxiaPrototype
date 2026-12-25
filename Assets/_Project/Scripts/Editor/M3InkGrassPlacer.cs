@@ -41,48 +41,27 @@ namespace Xianxia.Editor
                 list.Add(Matrix4x4.TRS(new Vector3(x, y, z), Quaternion.Euler(0f, Rf(0f, 360f), 0f), new Vector3(s, s * yScale * Rf(0.85f, 1.18f), s)));
             }
 
-            // Lush sea of swaying meadow grass (denser near camera/yard, softer wash further out).
-            for (int i = 0; i < 9800 && grass.Count < 6400; i++)
+            // Base grass carpet is now rendered by GPU-driven VelvetGrassFieldRenderer (~100k+ 3D blades).
+            // Keep sparse wildflowers, root shrubs, and focus white reeds in the West Pond & Willow Marsh.
+            for (int i = 0; i < 650 && flower.Count < 260; i++)
             {
                 float ang = Rf(0f, Mathf.PI * 2f);
-                float rad = Mathf.Lerp(13.5f, 64f, Mathf.Pow((float)rng.NextDouble(), 0.72f));
-                TryAdd(grass, Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 1.15f, 1.98f, 0.94f);
+                float rad = Mathf.Lerp(15.2f, 50f, Mathf.Pow((float)rng.NextDouble(), 0.78f));
+                TryAdd(flower, Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 0.92f, 1.38f, 0.92f);
             }
-            for (int i = 0; i < 1400 && flower.Count < 680; i++)
+            // Iconic West Pond & Willow Marsh white reeds, leaving open velvet meadow across South/East/North!
+            for (int i = 0; i < 2400 && reed.Count < 560; i++)
             {
-                float ang = Rf(0f, Mathf.PI * 2f);
-                float rad = Mathf.Lerp(14.5f, 52f, Mathf.Pow((float)rng.NextDouble(), 0.75f));
-                TryAdd(flower, Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 1.00f, 1.55f, 1.0f);
+                float x = Rf(-31f, -15.6f), z = Rf(-11f, 13f);
+                float density = Mathf.PerlinNoise((x + 50f) * 0.16f, (z + 50f) * 0.16f);
+                if (density < 0.25f && (x < -21.5f || z < -7f || z > 10f)) continue;
+                TryAdd(reed, x, z, 0.85f, 1.38f, 1.02f);
             }
-            // Sweeping fluid-reactive reed sea: lush Hero West meadow + organic South/East drifts.
-            int heroCap = 1050;
-            for (int i = 0; i < 4200 && reed.Count < heroCap; i++)
-            {
-                float x = Rf(-34f, -15.6f), z = Rf(-18f, 18f);
-                float density = Mathf.PerlinNoise((x + 50f) * 0.14f, (z + 50f) * 0.14f);
-                if (density < 0.28f && (x < -21.5f || z < -9f || z > 12f)) continue;
-                if (rng.NextDouble() > Mathf.Lerp(0.35f, 1.0f, density)) continue;
-                TryAdd(reed, x, z, 0.85f, 1.42f, 1.05f);
-            }
-            for (int i = 0; i < 2800 && reed.Count < 1650; i++)
-            {
-                bool east = rng.NextDouble() < 0.55;
-                float x = east ? Rf(15.6f, 35f) : Rf(-20f, 22f);
-                float z = east ? Rf(-22f, 14f) : Rf(-36f, -13.5f);
-                float density = Mathf.PerlinNoise((x + 80f) * 0.12f, (z + 80f) * 0.12f);
-                if (density < 0.40f) continue;
-                TryAdd(reed, x, z, 0.85f, 1.38f, 1.04f);
-            }
-            // Low ink-wash fern/sage shrubs tucked around courtyard perimeter & tree roots.
+            // Low ink-wash shrubs tucked strictly around tree roots so open velvet grass stays unbroken.
             Vector2[] anchors = { new(-22, -15), new(21, -18), new(-24, 14), new(22, 18), new(-18, 4), new(-19, -5), new(-11, -20), new(-8, 24), new(10, -29) };
             for (int k = 0; k < anchors.Length; k++)
-                for (int j = 0; j < 8; j++)
-                    TryAdd(shrub, anchors[k].x + Rf(-3.2f, 3.2f), anchors[k].y + Rf(-3.2f, 3.2f), 1.05f, 1.75f, 0.90f);
-            for (int i = 0; i < 450 && shrub.Count < 240; i++)
-            {
-                float a = Rf(0f, Mathf.PI * 2f), r = Rf(15.8f, 38f);
-                TryAdd(shrub, Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0.95f, 1.55f, 0.82f);
-            }
+                for (int j = 0; j < 4; j++)
+                    TryAdd(shrub, anchors[k].x + Rf(-1.8f, 1.8f), anchors[k].y + Rf(-1.8f, 1.8f), 0.90f, 1.38f, 0.80f);
 
             data.grassMatrices = grass.ToArray(); data.flowerMatrices = flower.ToArray();
             data.reedMatrices = reed.ToArray(); data.shrubMatrices = shrub.ToArray();

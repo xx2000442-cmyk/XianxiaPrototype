@@ -80,7 +80,9 @@ namespace Xianxia.Editor
             UniversalRenderPipelineAsset urp = UniversalRenderPipeline.asset;
             if (urp == null) return;
             urp.supportsHDR = true;
-            if (urp.shadowDistance < 65f) urp.shadowDistance = 65f;
+            urp.msaaSampleCount = 4;
+            urp.supportsCameraOpaqueTexture = false;
+            urp.shadowDistance = 75f;
             EditorUtility.SetDirty(urp);
         }
 
@@ -118,6 +120,8 @@ namespace Xianxia.Editor
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.76f, 0.85f, 0.93f);
             RenderSettings.fogDensity = 0.0038f;
+            RenderSettings.defaultReflectionResolution = 256;
+            DynamicGI.UpdateEnvironment();
             return sun;
         }
 
@@ -560,10 +564,18 @@ namespace Xianxia.Editor
             camGo.tag = "MainCamera";
             Camera cam = camGo.AddComponent<Camera>();
             cam.orthographic = false;
+            cam.allowHDR = true;
+            cam.allowMSAA = true;
             cam.clearFlags = CameraClearFlags.Skybox;
             camGo.AddComponent<AudioListener>();
             var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
+            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasingQuality = AntialiasingQuality.High;
+            camData.dithering = true;
+            camData.stopNaN = true;
+            camData.requiresColorOption = CameraOverrideOption.Off;
+            camData.requiresDepthOption = CameraOverrideOption.On;
 
             XianxiaCameraRig rig = camGo.AddComponent<XianxiaCameraRig>();
             rig.followTarget = player;
@@ -608,6 +620,17 @@ namespace Xianxia.Editor
             trigger.cutawayGlobals = rigRefs.globals;
             trigger.player = player;
             trigger.benchFocusAnchor = furnaceAnchor;
+
+            GameObject rpGo = new GameObject("Pavilion_ReflectionProbe");
+            rpGo.transform.SetParent(pavilion, false);
+            rpGo.transform.localPosition = new Vector3(0f, 3.6f, 0f);
+            ReflectionProbe rp = rpGo.AddComponent<ReflectionProbe>();
+            rp.mode = ReflectionProbeMode.Realtime;
+            rp.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+            rp.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            rp.boxProjection = true;
+            rp.resolution = 128;
+            rp.size = new Vector3(10f, 9f, 9f);
             return trigger;
         }
 

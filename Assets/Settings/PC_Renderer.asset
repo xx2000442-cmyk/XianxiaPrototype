@@ -54,7 +54,7 @@ MonoBehaviour:
     zFailOperation: 0
   m_ShadowTransparentReceive: 1
   m_RenderingMode: 2
-  m_DepthPrimingMode: 0
+  m_DepthPrimingMode: 1
   m_CopyDepthMode: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 0
@@ -77,10 +77,10 @@ MonoBehaviour:
     AfterOpaque: 0
     Source: 1
     NormalSamples: 1
-    Intensity: 0.42
-    DirectLightingStrength: 0.12
-    Radius: 0.35
-    Samples: 1
+    Intensity: 0.45
+    DirectLightingStrength: 0.08
+    Radius: 0.38
+    Samples: 0
     BlurQuality: 0
     Falloff: 100
     SampleCount: -1

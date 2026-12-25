@@ -120,8 +120,10 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS
             #pragma multi_compile _ _EXPOSURE
             #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
@@ -158,7 +160,13 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 output.vertexSH = SampleSHVertex(n.normalWS);
                 return output;
             }
-            half4 frag(Varyings input) : SV_Target
+            void frag(
+                Varyings input,
+                out half4 outColor : SV_Target0
+                #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+                #endif
+            )
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
@@ -187,6 +195,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 inputData.normalWS = normalize(input.normalWS);
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS, false);
+                inputData.shadowMask = half4(1, 1, 1, 1);
                 inputData.bakedGI = SampleSHPixel(input.vertexSH, inputData.normalWS);
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 inputData.preExposureMultiplier = GetPreExposureMultiplier();
@@ -208,7 +217,10 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
 
                 // Soft daylight exterior dimming so sunlit yard & bamboo stay bright and fresh indoors.
                 color.rgb *= lerp(1.0, 0.72, extMask);
-                return half4(color.rgb, 1.0);
+                outColor = half4(color.rgb, 1.0);
+                #ifdef _WRITE_RENDERING_LAYERS
+                    outRenderingLayers = EncodeMeshRenderingLayer();
+                #endif
             }
             ENDHLSL
         }
@@ -312,6 +324,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             #pragma fragment DNFrag
             #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -326,13 +339,22 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return o;
             }
-            half4 DNFrag(Varyings input) : SV_TARGET
+            void DNFrag(
+                Varyings input,
+                out half4 outNormalWS : SV_Target0
+                #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+                #endif
+            )
             {
                 ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
                 #if defined(_ALPHATEST_ON)
                     clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
                 #endif
-                return half4(PackNormalWSToTexture(normalize(input.normalWS)), 0.0);
+                outNormalWS = half4(PackNormalWSToTexture(normalize(input.normalWS)), 0.0);
+                #ifdef _WRITE_RENDERING_LAYERS
+                    outRenderingLayers = EncodeMeshRenderingLayer();
+                #endif
             }
             ENDHLSL
         }

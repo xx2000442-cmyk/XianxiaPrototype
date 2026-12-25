@@ -65,11 +65,10 @@ namespace Xianxia.Core
         {
             unchecked
             {
-                ulong h = (ulong)(ix * 374761393L + iz * 668265263L + salt * 1442695041L);
-                h = (h ^ (h >> 13)) * 1274126177UL;
+                uint h = (uint)ix * 374761393u + (uint)iz * 668265263u + (uint)salt * 1442695041u;
+                h = (h ^ (h >> 13)) * 1274126177u;
                 h ^= h >> 16;
-                uint g = (uint)(h & 7UL);
-                // 8 evenly distributed unit/diagonal gradients
+                uint g = h & 7u;
                 float gx = g switch { 0 => 1f, 1 => -1f, 2 => 0f, 3 => 0f, 4 => 0.7071f, 5 => -0.7071f, 6 => 0.7071f, _ => -0.7071f };
                 float gz = g switch { 0 => 0f, 1 => 0f, 2 => 1f, 3 => -1f, 4 => 0.7071f, 5 => 0.7071f, 6 => -0.7071f, _ => -0.7071f };
                 return gx * dx + gz * dz;

@@ -104,9 +104,28 @@ namespace Xianxia.Editor
             mgr.terrainMaterial = mat;
             mgr.worldRoot = parent;
             mgr.chunkSize = 64f;
-            mgr.viewRadiusChunks = 11;
-            mgr.colliderRadiusChunks = 3;
-            mgr.BuildImmediateAround(Vector3.zero, 9);
+            mgr.viewRadiusChunks = 8;
+            mgr.colliderRadiusChunks = 1;
+            mgr.BuildImmediateAround(Vector3.zero, 8);
+
+            Shader distSh = Shader.Find("Xianxia/URP/DistantBiomeTerrain");
+            if (distSh == null) throw new System.Exception("Missing shader Xianxia/URP/DistantBiomeTerrain");
+            string distMatPath = TerrainDir + "/Mat_DistantBiomeTerrain.mat";
+            Material distMat = AssetDatabase.LoadAssetAtPath<Material>(distMatPath);
+            if (distMat == null) { distMat = new Material(distSh); AssetDatabase.CreateAsset(distMat, distMatPath); }
+            else distMat.shader = distSh;
+            distMat.SetFloat("_Smoothness", 0.08f);
+            distMat.SetFloat("_ExteriorDimStrength", 1.0f);
+            EditorUtility.SetDirty(distMat);
+            AssetDatabase.SaveAssets();
+
+            var clipGo = new GameObject("DistantTerrainClipmap");
+            clipGo.transform.SetParent(go.transform, false);
+            var clip = clipGo.AddComponent<DistantTerrainClipmapRenderer>();
+            clip.bakeCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/DistantClipmapBake.compute");
+            clip.cullCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/DistantClipmapCull.compute");
+            clip.distantMaterial = distMat;
+            clip.infiniteTerrain = mgr;
             return mgr;
         }
 

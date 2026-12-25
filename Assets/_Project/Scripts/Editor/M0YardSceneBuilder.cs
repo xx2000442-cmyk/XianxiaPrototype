@@ -737,7 +737,7 @@ namespace Xianxia.Editor
             cam.orthographic = false;
             cam.allowHDR = true;
             cam.allowMSAA = true;
-            cam.farClipPlane = 1200f;
+            cam.farClipPlane = 9500f;
             cam.clearFlags = CameraClearFlags.Skybox;
             camGo.AddComponent<AudioListener>();
             var camData = camGo.AddComponent<UniversalAdditionalCameraData>();

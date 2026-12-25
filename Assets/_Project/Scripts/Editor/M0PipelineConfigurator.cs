@@ -23,6 +23,7 @@ namespace Xianxia.Editor
                 "Xianxia/URP/PixelFoliageLit",
                 "Xianxia/URP/MeadowStylizedTerrain",
                 "Xianxia/URP/InfiniteBiomeTerrain",
+                "Xianxia/URP/DistantBiomeTerrain",
                 "Xianxia/URP/VelvetGrassLit");
         }
 

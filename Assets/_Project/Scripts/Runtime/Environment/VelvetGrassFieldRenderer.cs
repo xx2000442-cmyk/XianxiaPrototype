@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -19,6 +20,7 @@ namespace Xianxia.Runtime
 
         [Header("Swappable Assets")]
         public ComputeShader scatterCompute;
+        public ComputeShader heightBakeCompute;
         public Mesh patchMesh;
         public Material grassMaterial;
         public Terrain terrain;
@@ -32,8 +34,10 @@ namespace Xianxia.Runtime
         private GraphicsBuffer _visibleBuffer;
         private GraphicsBuffer _argsBuffer;
         private Texture2D _heightMaskTex;
+        private RenderTexture _proceduralMaskRT;
         private MaterialPropertyBlock _mpb;
         private int _kernel;
+        private int _bakeKernel = -1;
         private readonly Plane[] _planes = new Plane[6];
         private readonly Vector4[] _planeVecs = new Vector4[6];
         private readonly uint[] _argsInit = new uint[5];
@@ -71,16 +75,33 @@ namespace Xianxia.Runtime
             if (!EnsureBuffers()) return;
 
             Vector3 camPos = cam.transform.position;
+            Texture activeMask = _heightMaskTex;
             if (terrain == null)
             {
+                float groundY = InfiniteTerrainManager.SampleRenderHeight(camPos.x, camPos.z);
+                if (camPos.y - groundY > maxDistance + 22f) return;
+
                 Vector2 cXZ = new Vector2(camPos.x, camPos.z);
-                if (!_maskValid || _heightMaskTex == null || (cXZ - _maskCenterXZ).sqrMagnitude > 28f * 28f)
-                    BakeRollingProceduralMask(cXZ);
+                bool needBake = !_maskValid || (cXZ - _maskCenterXZ).sqrMagnitude > 28f * 28f;
+                if (heightBakeCompute != null)
+                {
+                    if (needBake || _proceduralMaskRT == null)
+                        BakeRollingProceduralMaskGpu(cXZ);
+                    activeMask = _proceduralMaskRT;
+                }
+                else
+                {
+                    if (needBake || _heightMaskTex == null)
+                        BakeRollingProceduralMask(cXZ);
+                    activeMask = _heightMaskTex;
+                }
             }
             else if (!_maskValid || _heightMaskTex == null)
             {
                 BakeHeightMask();
+                activeMask = _heightMaskTex;
             }
+            if (activeMask == null) return;
 
             Vector3 tPos = terrain != null ? terrain.transform.position : Vector3.zero;
             Vector3 tSize = terrain != null ? terrain.terrainData.size : new Vector3(RollingMaskSize, 120f, RollingMaskSize);
@@ -103,7 +124,7 @@ namespace Xianxia.Runtime
             scatterCompute.SetVectorArray("_FrustumPlanes", _planeVecs);
             scatterCompute.SetFloat("_MaxDist", maxDistance);
             scatterCompute.SetFloat("_FadeStart", fadeStart);
-            scatterCompute.SetTexture(_kernel, "_MeadowHeightMaskTex", _heightMaskTex);
+            scatterCompute.SetTexture(_kernel, "_MeadowHeightMaskTex", activeMask);
             scatterCompute.SetBuffer(_kernel, "_VisibleInstances", _visibleBuffer);
 
             int groups = Mathf.CeilToInt(gridRes / 8f);
@@ -122,6 +143,7 @@ namespace Xianxia.Runtime
 
             var rp = new RenderParams(grassMaterial)
             {
+                camera = cam,
                 worldBounds = new Bounds(new Vector3(camPos.x, tPos.y + tSize.y * 0.5f, camPos.z), new Vector3(maxDistance * 2.4f, tSize.y + 20f, maxDistance * 2.4f)),
                 shadowCastingMode = ShadowCastingMode.Off,
                 receiveShadows = true,
@@ -134,7 +156,13 @@ namespace Xianxia.Runtime
         private bool EnsureBuffers()
         {
             if (scatterCompute == null) return false;
+#if UNITY_EDITOR
+            if (heightBakeCompute == null)
+                heightBakeCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/VelvetGrassHeightBake.compute");
+#endif
             _kernel = scatterCompute.FindKernel("ScatterGrass");
+            _bakeKernel = heightBakeCompute != null ? heightBakeCompute.FindKernel("BakeGrassHeightMask") : -1;
+            if (terrain == null && heightBakeCompute != null) EnsureProceduralMaskRT();
             int cap = Mathf.Max(64, gridRes * gridRes);
             if (_visibleBuffer == null || _visibleBuffer.count != cap)
             {
@@ -239,11 +267,57 @@ namespace Xianxia.Runtime
             _maskValid = true;
         }
 
+        private void EnsureProceduralMaskRT()
+        {
+            if (_proceduralMaskRT != null) return;
+            _proceduralMaskRT = new RenderTexture(HeightMaskRes, HeightMaskRes, 0, GraphicsFormat.R16G16_SFloat)
+            {
+                name = "MeadowHeightMaskRT",
+                enableRandomWrite = true,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                useMipMap = false,
+                autoGenerateMips = false,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            _proceduralMaskRT.Create();
+        }
+
+        private void BakeRollingProceduralMaskGpu(Vector2 centerXZ)
+        {
+            var mgr = InfiniteTerrainManager.Active;
+            if (mgr == null || heightBakeCompute == null || _bakeKernel < 0) return;
+            EnsureProceduralMaskRT();
+            float half = RollingMaskSize * 0.5f;
+            float ox = centerXZ.x - half, oz = centerXZ.y - half;
+            _maskCenterXZ = centerXZ;
+            _maskBounds = new Vector4(ox, oz, 1f / RollingMaskSize, 1f / RollingMaskSize);
+
+            var cfg = mgr.config;
+            Vector3 logOff = InfiniteTerrainManager.CurrentOriginOffsetVector;
+            float step = RollingMaskSize / (HeightMaskRes - 1);
+            heightBakeCompute.SetInt("_WorldSeed", cfg.seed);
+            heightBakeCompute.SetVector("_WorldScales", new Vector4(cfg.biomeScale, cfg.continentScale, cfg.erosionScale, cfg.ridgeScale));
+            heightBakeCompute.SetFloat("_WorldSpawnBlendRadius", cfg.spawnBlendRadius);
+            heightBakeCompute.SetVector("_BakeOriginSize", new Vector4(ox, oz, step, HeightMaskRes));
+            heightBakeCompute.SetVector("_BakeLogicalOffsetXZ", new Vector2(logOff.x, logOff.z));
+            heightBakeCompute.SetTexture(_bakeKernel, "_OutHeightMask", _proceduralMaskRT);
+            int groups = Mathf.CeilToInt(HeightMaskRes / 8f);
+            heightBakeCompute.Dispatch(_bakeKernel, groups, groups, 1);
+            _maskValid = true;
+        }
+
         private void ReleaseAll()
         {
             _visibleBuffer?.Release(); _visibleBuffer = null;
             _argsBuffer?.Release(); _argsBuffer = null;
             _maskValid = false;
+            if (_proceduralMaskRT != null)
+            {
+                _proceduralMaskRT.Release();
+                if (Application.isPlaying) Destroy(_proceduralMaskRT); else DestroyImmediate(_proceduralMaskRT);
+                _proceduralMaskRT = null;
+            }
             if (_heightMaskTex != null)
             {
                 if (Application.isPlaying) Destroy(_heightMaskTex); else DestroyImmediate(_heightMaskTex);

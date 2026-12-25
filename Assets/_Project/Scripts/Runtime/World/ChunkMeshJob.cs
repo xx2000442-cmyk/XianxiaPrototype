@@ -31,6 +31,7 @@ namespace Xianxia.Runtime
         public float skirtDepth;
         public WorldGenConfig config;
         public Mesh.MeshData meshData;
+        public NativeArray<Bounds> outBounds;
 
         public void Execute()
         {
@@ -56,27 +57,60 @@ namespace Xianxia.Runtime
             float normEps = 1.0f;
             float minY = float.MaxValue, maxY = float.MinValue;
 
-            for (int iz = 0; iz <= gridRes; iz++)
+            if (Mathf.Abs(step - 1.0f) < 1e-4f)
             {
-                float lz = iz * step;
-                double wz = chunkOriginZ + lz;
-                int row = iz * side;
-                for (int ix = 0; ix <= gridRes; ix++)
+                int pSide = side + 2;
+                var hPad = new NativeArray<float>(pSide * pSide, Allocator.Temp);
+                for (int iz = 0; iz <= gridRes; iz++)
                 {
-                    float lx = ix * step;
-                    double wx = chunkOriginX + lx;
-                    WorldSample s = XianxiaWorldGen.Evaluate(wx, wz, in config);
-                    XianxiaWorldGen.EvaluateNormal(wx, wz, in config, normEps, out float nx, out float ny, out float nz);
-                    Color32 col = PackWeights(s);
-                    verts[row + ix] = new ChunkVertex
+                    float lz = iz * step; double wz = chunkOriginZ + lz;
+                    int row = iz * side, pRow = (iz + 1) * pSide;
+                    for (int ix = 0; ix <= gridRes; ix++)
                     {
-                        pos = new Vector3(lx, s.height, lz),
-                        normal = new Vector3(nx, ny, nz),
-                        color = col,
-                        uv0 = new Vector2(s.pathMask, s.detailMask)
-                    };
-                    if (s.height < minY) minY = s.height;
-                    if (s.height > maxY) maxY = s.height;
+                        float lx = ix * step; double wx = chunkOriginX + lx;
+                        WorldSample s = XianxiaWorldGen.Evaluate(wx, wz, in config);
+                        hPad[pRow + ix + 1] = s.height;
+                        verts[row + ix] = new ChunkVertex { pos = new Vector3(lx, s.height, lz), color = PackWeights(s), uv0 = new Vector2(s.pathMask, s.detailMask) };
+                        if (s.height < minY) minY = s.height;
+                        if (s.height > maxY) maxY = s.height;
+                    }
+                }
+                for (int i = 0; i <= gridRes; i++)
+                {
+                    double o = i * step;
+                    hPad[i + 1] = XianxiaWorldGen.EvaluateHeight(chunkOriginX + o, chunkOriginZ - 1.0, in config);
+                    hPad[(side + 1) * pSide + i + 1] = XianxiaWorldGen.EvaluateHeight(chunkOriginX + o, chunkOriginZ + chunkSize + 1.0, in config);
+                    hPad[(i + 1) * pSide] = XianxiaWorldGen.EvaluateHeight(chunkOriginX - 1.0, chunkOriginZ + o, in config);
+                    hPad[(i + 1) * pSide + side + 1] = XianxiaWorldGen.EvaluateHeight(chunkOriginX + chunkSize + 1.0, chunkOriginZ + o, in config);
+                }
+                for (int iz = 0; iz <= gridRes; iz++)
+                {
+                    int row = iz * side, pRow = (iz + 1) * pSide;
+                    for (int ix = 0; ix <= gridRes; ix++)
+                    {
+                        float hL = hPad[pRow + ix], hR = hPad[pRow + ix + 2];
+                        float hD = hPad[pRow - pSide + ix + 1], hU = hPad[pRow + pSide + ix + 1];
+                        Vector3 n = new Vector3(hL - hR, 2.0f, hD - hU).normalized;
+                        ChunkVertex v = verts[row + ix]; v.normal = n; verts[row + ix] = v;
+                    }
+                }
+                hPad.Dispose();
+            }
+            else
+            {
+                for (int iz = 0; iz <= gridRes; iz++)
+                {
+                    float lz = iz * step; double wz = chunkOriginZ + lz;
+                    int row = iz * side;
+                    for (int ix = 0; ix <= gridRes; ix++)
+                    {
+                        float lx = ix * step; double wx = chunkOriginX + lx;
+                        WorldSample s = XianxiaWorldGen.Evaluate(wx, wz, in config);
+                        XianxiaWorldGen.EvaluateNormal(wx, wz, in config, normEps, out float nx, out float ny, out float nz);
+                        verts[row + ix] = new ChunkVertex { pos = new Vector3(lx, s.height, lz), normal = new Vector3(nx, ny, nz), color = PackWeights(s), uv0 = new Vector2(s.pathMask, s.detailMask) };
+                        if (s.height < minY) minY = s.height;
+                        if (s.height > maxY) maxY = s.height;
+                    }
                 }
             }
 
@@ -110,7 +144,7 @@ namespace Xianxia.Runtime
             }
 
             // Downward boundary skirts guarantee zero sky pinholes at steep cliff LOD transitions
-            float sd = Mathf.Max(skirtDepth, 1.0f);
+            float sd = Mathf.Max(skirtDepth, step >= 4f ? 5.0f : 2.2f);
             int sBase = gridVertCount;
             BuildSkirt(verts, indices, ref sBase, ref idx, side, gridRes, sd, 0); // +Z
             BuildSkirt(verts, indices, ref sBase, ref idx, side, gridRes, sd, 1); // -Z
@@ -121,6 +155,8 @@ namespace Xianxia.Runtime
             Bounds bounds = new Bounds(
                 new Vector3(chunkSize * 0.5f, (bMinY + maxY) * 0.5f, chunkSize * 0.5f),
                 new Vector3(chunkSize, Mathf.Max(maxY - bMinY, 1f), chunkSize));
+            if (outBounds.IsCreated && outBounds.Length > 0)
+                outBounds[0] = bounds;
 
             meshData.subMeshCount = 1;
             meshData.SetSubMesh(0, new SubMeshDescriptor(0, totalIndexCount, MeshTopology.Triangles)
@@ -177,5 +213,14 @@ namespace Xianxia.Runtime
             (byte)Mathf.Clamp(Mathf.RoundToInt(s.wBamboo * 255f), 0, 255),
             (byte)Mathf.Clamp(Mathf.RoundToInt(s.wPeak * 255f), 0, 255),
             (byte)Mathf.Clamp(Mathf.RoundToInt(s.wMarsh * 255f), 0, 255));
+    }
+
+    /// <summary>
+    /// Background PhysX cooking job eliminating main-thread MeshCollider hitching during sword flight.
+    /// </summary>
+    public struct BakeChunkColliderJob : IJob
+    {
+        public EntityId meshEntityId;
+        public void Execute() => Physics.BakeMesh(meshEntityId, false);
     }
 }

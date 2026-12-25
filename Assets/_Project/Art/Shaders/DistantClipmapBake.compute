@@ -1,0 +1,51 @@
+#pragma kernel BakeClipmapHeight
+#pragma kernel BakeClipmapNormals
+
+#include "Assets/_Project/Art/Shaders/XianxiaWorldGen.hlsl"
+
+RWTexture2DArray<float> _OutHeightOnly;
+RWTexture2DArray<float4> _OutBiomeWeights;
+Texture2DArray<float> _InHeightOnly;
+RWTexture2DArray<float4> _OutHeightNormal;
+
+float2 _ClipAnchorLogXZ;
+int _ClipTexRes;
+
+[numthreads(8, 8, 1)]
+void BakeClipmapHeight(uint3 tid : SV_DispatchThreadID)
+{
+    int res = _ClipTexRes;
+    if ((int)tid.x >= res || (int)tid.y >= res || tid.z >= 4u) return;
+
+    float halfE = 1024.0 * (float)(1u << tid.z);
+    float2 u = float2(tid.xy) / float(res - 1);
+    float2 relXZ = (u * 2.0 - 1.0) * halfE;
+    float2 logicalXZ = _ClipAnchorLogXZ + relXZ;
+
+    WorldSampleHLSL s = EvaluateWorldGen(logicalXZ);
+    _OutHeightOnly[tid] = s.height;
+    _OutBiomeWeights[tid] = s.weights;
+}
+
+[numthreads(8, 8, 1)]
+void BakeClipmapNormals(uint3 tid : SV_DispatchThreadID)
+{
+    int res = _ClipTexRes;
+    if ((int)tid.x >= res || (int)tid.y >= res || tid.z >= 4u) return;
+
+    int maxIdx = res - 1;
+    int ix = (int)tid.x;
+    int iz = (int)tid.y;
+    int r = (int)tid.z;
+
+    float hC = _InHeightOnly.Load(int4(ix, iz, r, 0));
+    float hL = _InHeightOnly.Load(int4(max(ix - 1, 0), iz, r, 0));
+    float hR = _InHeightOnly.Load(int4(min(ix + 1, maxIdx), iz, r, 0));
+    float hD = _InHeightOnly.Load(int4(ix, max(iz - 1, 0), r, 0));
+    float hU = _InHeightOnly.Load(int4(ix, min(iz + 1, maxIdx), r, 0));
+
+    float halfE = 1024.0 * (float)(1u << tid.z);
+    float stepM = (2.0 * halfE) / float(maxIdx);
+    float3 n = normalize(float3(hL - hR, 2.0 * stepM, hD - hU));
+    _OutHeightNormal[tid] = float4(hC, n.x, n.z, 0.5);
+}

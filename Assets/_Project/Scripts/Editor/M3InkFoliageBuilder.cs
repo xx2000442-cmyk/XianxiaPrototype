@@ -34,6 +34,7 @@ namespace Xianxia.Editor
             seaGo.AddComponent<MeadowSeasonController>();
             var velvet = seaGo.AddComponent<VelvetGrassFieldRenderer>();
             velvet.scatterCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/VelvetGrassScatter.compute");
+            velvet.heightBakeCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/VelvetGrassHeightBake.compute");
             velvet.patchMesh = M3VelvetGrassMeshGen.EnsurePatchMesh();
             velvet.grassMaterial = EnsureVelvetGrassMaterial();
             velvet.terrain = terrain;

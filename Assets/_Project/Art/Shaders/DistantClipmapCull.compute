@@ -1,0 +1,67 @@
+#pragma kernel CullClipmapTiles
+
+struct DistantTileSpec
+{
+    float2 relAnchorMinXZ;
+    float tileSize;
+    uint ringAndStitch; // bits 0..1 = ring (0..3), bits 2..5 = outer stitch (+Z,-Z,+X,-X)
+};
+
+StructuredBuffer<DistantTileSpec> _AllTiles;
+AppendStructuredBuffer<DistantTileSpec> _VisibleTiles;
+
+float3 _AnchorRenderPos;
+float2 _AnchorLogXZ;
+float4 _NearSolidBoxLog; // x=minX, y=minZ, z=maxX, w=maxZ
+float4 _FrustumPlanes[6];
+int _TileCount;
+int _EnableFrustumCull;
+
+bool AabbInFrustum(float3 center, float3 extents)
+{
+    [unroll]
+    for (int i = 0; i < 6; i++)
+    {
+        float3 n = _FrustumPlanes[i].xyz;
+        float d = _FrustumPlanes[i].w;
+        float r = dot(abs(n), extents);
+        if (dot(n, center) + d < -r)
+            return false;
+    }
+    return true;
+}
+
+[numthreads(64, 1, 1)]
+void CullClipmapTiles(uint3 tid : SV_DispatchThreadID)
+{
+    uint idx = tid.x;
+    if ((int)idx >= _TileCount) return;
+
+    DistantTileSpec tile = _AllTiles[idx];
+    uint ring = tile.ringAndStitch & 3u;
+    float2 minRel = tile.relAnchorMinXZ;
+    float size = tile.tileSize;
+    float2 maxRel = minRel + size;
+
+    if (ring == 0u && _NearSolidBoxLog.z > _NearSolidBoxLog.x)
+    {
+        float2 tileMinLog = _AnchorLogXZ + minRel;
+        float2 tileMaxLog = _AnchorLogXZ + maxRel;
+        if (tileMinLog.x > _NearSolidBoxLog.x + 4.0 && tileMaxLog.x < _NearSolidBoxLog.z - 4.0 &&
+            tileMinLog.y > _NearSolidBoxLog.y + 4.0 && tileMaxLog.y < _NearSolidBoxLog.w - 4.0)
+        {
+            return;
+        }
+    }
+
+    if (_EnableFrustumCull > 0)
+    {
+        float halfSize = size * 0.5;
+        float3 center = _AnchorRenderPos + float3(minRel.x + halfSize, 40.0, minRel.y + halfSize);
+        float3 extents = float3(halfSize + 64.0, 140.0, halfSize + 64.0);
+        if (!AabbInFrustum(center, extents))
+            return;
+    }
+
+    _VisibleTiles.Append(tile);
+}

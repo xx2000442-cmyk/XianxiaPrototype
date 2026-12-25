@@ -95,6 +95,7 @@ namespace Xianxia.Runtime
         {
             _camera = GetComponent<Camera>();
             _camera.orthographic = false;
+            _camera.farClipPlane = Mathf.Max(_camera.farClipPlane, 9500f);
             _outdoorFogColor = RenderSettings.fogColor;
             ApplyInstantPreset(GetPreset(_currentMode));
         }

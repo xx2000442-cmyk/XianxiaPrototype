@@ -112,7 +112,7 @@ namespace Xianxia.Runtime
                 TextureHandle cloudSmooth = rg.CreateTexture(half);
 
                 Vector4 texel = new Vector4(1f / half.width, 1f / half.height, half.width, half.height);
-                Vector4 altParams = new Vector4(62f, 175f, 0.000035f, 1800f);
+                Vector4 altParams = new Vector4(105f, 235f, 0.000022f, 2800f);
                 Matrix4x4 proj = GL.GetGPUProjectionMatrix(camData.GetProjectionMatrix(0), true);
                 Matrix4x4 invVP = Matrix4x4.Inverse(proj * camData.GetViewMatrix(0));
 

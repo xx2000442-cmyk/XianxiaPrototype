@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -36,6 +37,8 @@ namespace Xianxia.Runtime
             public int lod = -1;
             public byte stitchMask;
             public bool hasCollider;
+            public bool colliderBaked;
+            public bool colliderBaking;
         }
 
         private struct PendingChunkJob
@@ -44,6 +47,14 @@ namespace Xianxia.Runtime
             public int lod;
             public byte stitchMask;
             public Mesh.MeshDataArray dataArray;
+            public NativeArray<Bounds> outBounds;
+            public JobHandle handle;
+        }
+
+        private struct PendingColliderJob
+        {
+            public ChunkCoord coord;
+            public Mesh mesh;
             public JobHandle handle;
         }
 
@@ -76,11 +87,11 @@ namespace Xianxia.Runtime
 
         [Header("Streaming & LOD")]
         public float chunkSize = 64f;
-        public int viewRadiusChunks = 11;
-        public int colliderRadiusChunks = 3;
+        public int viewRadiusChunks = 8;
+        public int colliderRadiusChunks = 1;
         public float skirtDepth = 2.2f;
         public int maxJobsPerFrame = 4;
-        public int maxAppliesPerFrame = 3;
+        public int maxAppliesPerFrame = 2;
         public float floatingOriginThreshold = 512f;
 
         public XianxiaBiomeId CurrentBiome { get; private set; } = XianxiaBiomeId.JadeMeadow;
@@ -89,13 +100,53 @@ namespace Xianxia.Runtime
         public int LoadedChunkCount => _activeChunks.Count;
         public int ActiveColliderCount { get; private set; }
         public int PendingJobCount => _pendingJobs.Count;
+        public int ChunkTopologyVersion { get; private set; }
+
+        public bool IsChunkLoaded(int cx, int cz) => _activeChunks.ContainsKey(new ChunkCoord(cx, cz));
+
+        public void GetNearSolidBox(out float minX, out float minZ, out float maxX, out float maxZ)
+        {
+            int cx = CurrentLogicalChunk.x, cz = CurrentLogicalChunk.y;
+            if (!IsChunkLoaded(cx, cz)) { minX = maxX = minZ = maxZ = 0f; return; }
+            int minCX = cx, maxCX = cx, minCZ = cz, maxCZ = cz;
+            bool grew = true;
+            int cap = viewRadiusChunks + 1;
+            while (grew)
+            {
+                grew = false;
+                if (cx - (minCX - 1) <= cap && AllLoadedZ(minCX - 1, minCZ, maxCZ)) { minCX--; grew = true; }
+                if ((maxCX + 1) - cx <= cap && AllLoadedZ(maxCX + 1, minCZ, maxCZ)) { maxCX++; grew = true; }
+                if (cz - (minCZ - 1) <= cap && AllLoadedX(minCZ - 1, minCX, maxCX)) { minCZ--; grew = true; }
+                if ((maxCZ + 1) - cz <= cap && AllLoadedX(maxCZ + 1, minCX, maxCX)) { maxCZ++; grew = true; }
+            }
+            minX = minCX * chunkSize;
+            minZ = minCZ * chunkSize;
+            maxX = (maxCX + 1) * chunkSize;
+            maxZ = (maxCZ + 1) * chunkSize;
+        }
+
+        private bool AllLoadedZ(int x, int z0, int z1)
+        {
+            for (int z = z0; z <= z1; z++)
+                if (!IsChunkLoaded(x, z)) return false;
+            return true;
+        }
+
+        private bool AllLoadedX(int z, int x0, int x1)
+        {
+            for (int x = x0; x <= x1; x++)
+                if (!IsChunkLoaded(x, z)) return false;
+            return true;
+        }
 
         private readonly Dictionary<ChunkCoord, ChunkEntry> _activeChunks = new Dictionary<ChunkCoord, ChunkEntry>(512);
         private readonly HashSet<ChunkCoord> _inFlight = new HashSet<ChunkCoord>(64);
         private readonly List<PendingChunkJob> _pendingJobs = new List<PendingChunkJob>(64);
+        private readonly List<PendingColliderJob> _pendingColliderJobs = new List<PendingColliderJob>(8);
         private readonly Stack<ChunkEntry> _pool = new Stack<ChunkEntry>(128);
         private readonly List<ChunkCoord> _removeList = new List<ChunkCoord>(128);
-        private readonly List<(ChunkCoord coord, int distSq, int lod, byte stitch)> _requestList = new List<(ChunkCoord, int, int, byte)>(512);
+        private readonly List<(ChunkCoord coord, int missingPrio, int distSq, int lod, byte stitch)> _requestList = new List<(ChunkCoord, int, int, int, byte)>(512);
+        private double _lastBiomeLogX = 1e9, _lastBiomeLogZ = 1e9;
         private Transform _chunksRoot;
 
         private void OnEnable()
@@ -198,14 +249,19 @@ namespace Xianxia.Runtime
             int centerX = (int)Math.Floor(logX / chunkSize);
             int centerZ = (int)Math.Floor(logZ / chunkSize);
             CurrentLogicalChunk = new Vector2Int(centerX, centerZ);
-            CurrentBiome = XianxiaWorldGen.Evaluate(logX, logZ, in config).dominantBiome;
+            if ((logX - _lastBiomeLogX) * (logX - _lastBiomeLogX) + (logZ - _lastBiomeLogZ) * (logZ - _lastBiomeLogZ) > 16.0)
+            {
+                _lastBiomeLogX = logX;
+                _lastBiomeLogZ = logZ;
+                CurrentBiome = XianxiaWorldGen.Evaluate(logX, logZ, in config).dominantBiome;
+            }
 
             if (!Application.isPlaying) return;
 
             CompleteFinishedJobs(maxAppliesPerFrame, centerX, centerZ);
             UnloadFarChunks(centerX, centerZ);
             ScheduleNeededChunks(centerX, centerZ, maxJobsPerFrame);
-            UpdateColliders(centerX, centerZ);
+            UpdateCollidersAsync(centerX, centerZ);
         }
 
         public bool TryForceRebaseForTest()
@@ -250,7 +306,9 @@ namespace Xianxia.Runtime
                 var pj = _pendingJobs[i];
                 if (!pj.handle.IsCompleted) continue;
                 pj.handle.Complete();
-                ApplyChunkMesh(pj.coord, pj.lod, pj.stitchMask, pj.dataArray, centerX, centerZ);
+                Bounds b = pj.outBounds[0];
+                pj.outBounds.Dispose();
+                ApplyChunkMesh(pj.coord, pj.lod, pj.stitchMask, pj.dataArray, b, centerX, centerZ, false);
                 _inFlight.Remove(pj.coord);
                 _pendingJobs.RemoveAt(i);
                 applied++;
@@ -274,8 +332,11 @@ namespace Xianxia.Runtime
                 _activeChunks.Remove(c);
                 entry.go.SetActive(false);
                 if (entry.mc != null) { entry.mc.enabled = false; entry.hasCollider = false; }
+                entry.colliderBaked = false;
+                entry.colliderBaking = false;
                 _pool.Push(entry);
             }
+            if (_removeList.Count > 0) ChunkTopologyVersion++;
         }
 
         private void ScheduleNeededChunks(int centerX, int centerZ, int maxDispatch)
@@ -292,19 +353,26 @@ namespace Xianxia.Runtime
                     int cheb = Math.Max(Math.Abs(dx), Math.Abs(dz));
                     int lod = ComputeLod(cheb);
                     byte stitch = ComputeStitchMask(cx, cz, centerX, centerZ);
-                    if (_activeChunks.TryGetValue(coord, out var existing) && existing.lod == lod && existing.stitchMask == stitch)
+                    bool exists = _activeChunks.TryGetValue(coord, out var existing);
+                    if (exists && existing.lod == lod && existing.stitchMask == stitch)
                         continue;
-                    _requestList.Add((coord, dx * dx + dz * dz, lod, stitch));
+                    int missingPrio = exists ? 1 : 0; // Voxy priority: fill missing holes before refining stitch/LOD
+                    _requestList.Add((coord, missingPrio, dx * dx + dz * dz, lod, stitch));
                 }
             }
             if (_requestList.Count == 0) return;
-            _requestList.Sort((a, b) => a.distSq.CompareTo(b.distSq));
+            _requestList.Sort((a, b) =>
+            {
+                int cmp = a.missingPrio.CompareTo(b.missingPrio);
+                return cmp != 0 ? cmp : a.distSq.CompareTo(b.distSq);
+            });
 
             int dispatched = 0;
             for (int i = 0; i < _requestList.Count && dispatched < maxDispatch; i++)
             {
                 var req = _requestList[i];
                 var dataArray = Mesh.AllocateWritableMeshData(1);
+                var outBounds = new NativeArray<Bounds>(1, Allocator.TempJob);
                 var job = new ChunkMeshJob
                 {
                     chunkOriginX = (double)req.coord.x * chunkSize,
@@ -314,11 +382,12 @@ namespace Xianxia.Runtime
                     stitchMask = req.stitch,
                     skirtDepth = skirtDepth,
                     config = config,
-                    meshData = dataArray[0]
+                    meshData = dataArray[0],
+                    outBounds = outBounds
                 };
                 JobHandle handle = job.Schedule();
                 _inFlight.Add(req.coord);
-                _pendingJobs.Add(new PendingChunkJob { coord = req.coord, lod = req.lod, stitchMask = req.stitch, dataArray = dataArray, handle = handle });
+                _pendingJobs.Add(new PendingChunkJob { coord = req.coord, lod = req.lod, stitchMask = req.stitch, dataArray = dataArray, outBounds = outBounds, handle = handle });
                 dispatched++;
             }
         }
@@ -344,46 +413,108 @@ namespace Xianxia.Runtime
                     if (_activeChunks.TryGetValue(coord, out var existing) && existing.lod == lod && existing.stitchMask == stitch)
                         continue;
                     var dataArray = Mesh.AllocateWritableMeshData(1);
+                    var outBounds = new NativeArray<Bounds>(1, Allocator.TempJob);
                     new ChunkMeshJob
                     {
                         chunkOriginX = (double)cx * chunkSize, chunkOriginZ = (double)cz * chunkSize,
                         chunkSize = chunkSize, gridRes = LodRes[lod], stitchMask = stitch,
-                        skirtDepth = skirtDepth, config = config, meshData = dataArray[0]
+                        skirtDepth = skirtDepth, config = config, meshData = dataArray[0], outBounds = outBounds
                     }.Run();
-                    ApplyChunkMesh(coord, lod, stitch, dataArray, centerX, centerZ);
+                    Bounds b = outBounds[0];
+                    outBounds.Dispose();
+                    ApplyChunkMesh(coord, lod, stitch, dataArray, b, centerX, centerZ, true);
                 }
             }
             UpdateColliders(centerX, centerZ);
         }
 
-        private void ApplyChunkMesh(ChunkCoord coord, int lod, byte stitch, Mesh.MeshDataArray dataArray, int centerX, int centerZ)
+        private void ApplyChunkMesh(ChunkCoord coord, int lod, byte stitch, Mesh.MeshDataArray dataArray, Bounds bounds, int centerX, int centerZ, bool syncCollider)
         {
             if (!_activeChunks.TryGetValue(coord, out var entry))
             {
                 entry = _pool.Count > 0 ? _pool.Pop() : CreateChunkEntry();
                 entry.coord = coord;
                 _activeChunks[coord] = entry;
+                ChunkTopologyVersion++;
             }
+            if (entry.colliderBaking) FlushColliderJobFor(entry.mesh);
             entry.lod = lod;
             entry.stitchMask = stitch;
-            entry.go.name = $"Chunk_{coord.x}_{coord.z}_L{lod}";
+            if (!Application.isPlaying) entry.go.name = $"Chunk_{coord.x}_{coord.z}_L{lod}";
             entry.go.transform.localPosition = new Vector3((float)((double)coord.x * chunkSize), 0f, (float)((double)coord.z * chunkSize));
             entry.go.SetActive(true);
             entry.mr.sharedMaterial = terrainMaterial;
             entry.mr.lightProbeUsage = LightProbeUsage.Off;
             entry.mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            entry.mr.shadowCastingMode = ShadowCastingMode.On;
+            entry.mr.shadowCastingMode = lod <= 1 ? ShadowCastingMode.On : ShadowCastingMode.Off;
             Mesh.ApplyAndDisposeWritableMeshData(dataArray, entry.mesh, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
-            entry.mesh.RecalculateBounds();
+            entry.mesh.bounds = bounds;
+            entry.colliderBaked = false;
+            entry.colliderBaking = false;
             bool wantCol = Math.Max(Math.Abs(coord.x - centerX), Math.Abs(coord.z - centerZ)) <= colliderRadiusChunks;
-            if (wantCol && entry.mc != null)
+            if (syncCollider && wantCol && entry.mc != null)
             {
                 entry.mc.sharedMesh = null;
                 entry.mc.sharedMesh = entry.mesh;
                 entry.mc.enabled = true;
                 entry.hasCollider = true;
+                entry.colliderBaked = true;
             }
             else if (entry.mc != null) { entry.mc.enabled = false; entry.hasCollider = false; }
+        }
+
+        private void FlushColliderJobFor(Mesh mesh)
+        {
+            for (int i = _pendingColliderJobs.Count - 1; i >= 0; i--)
+            {
+                if (_pendingColliderJobs[i].mesh != mesh) continue;
+                _pendingColliderJobs[i].handle.Complete();
+                _pendingColliderJobs.RemoveAt(i);
+            }
+        }
+
+        private void UpdateCollidersAsync(int centerX, int centerZ)
+        {
+            int assigned = 0;
+            for (int i = _pendingColliderJobs.Count - 1; i >= 0 && assigned < 1; i--)
+            {
+                var pc = _pendingColliderJobs[i];
+                if (!pc.handle.IsCompleted) continue;
+                pc.handle.Complete();
+                _pendingColliderJobs.RemoveAt(i);
+                if (_activeChunks.TryGetValue(pc.coord, out var e) && e.mesh == pc.mesh)
+                {
+                    e.colliderBaking = false;
+                    e.colliderBaked = true;
+                    if (Math.Max(Math.Abs(e.coord.x - centerX), Math.Abs(e.coord.z - centerZ)) <= colliderRadiusChunks && e.mc != null)
+                    {
+                        e.mc.sharedMesh = e.mesh;
+                        e.mc.enabled = true;
+                        e.hasCollider = true;
+                        assigned++;
+                    }
+                }
+            }
+            int count = 0, scheduled = _pendingColliderJobs.Count;
+            foreach (var kv in _activeChunks)
+            {
+                var e = kv.Value;
+                bool want = Math.Max(Math.Abs(e.coord.x - centerX), Math.Abs(e.coord.z - centerZ)) <= colliderRadiusChunks;
+                if (!want && e.hasCollider && e.mc != null) { e.mc.enabled = false; e.hasCollider = false; }
+                else if (want && !e.hasCollider && e.colliderBaked && assigned < 1 && e.mc != null)
+                {
+                    e.mc.sharedMesh = e.mesh; e.mc.enabled = true; e.hasCollider = true; assigned++;
+                }
+                else if (want && !e.colliderBaked && !e.colliderBaking && scheduled < 2)
+                {
+                    var j = new BakeChunkColliderJob { meshEntityId = e.mesh.GetEntityId() };
+                    _pendingColliderJobs.Add(new PendingColliderJob { coord = e.coord, mesh = e.mesh, handle = j.Schedule() });
+                    e.colliderBaking = true;
+                    scheduled++;
+                }
+                if (e.hasCollider) count++;
+            }
+            ActiveColliderCount = count;
         }
 
         private void UpdateColliders(int centerX, int centerZ)
@@ -429,10 +560,15 @@ namespace Xianxia.Runtime
             {
                 var pj = _pendingJobs[i];
                 pj.handle.Complete();
+                if (pj.outBounds.IsCreated) pj.outBounds.Dispose();
                 pj.dataArray.Dispose();
             }
             _pendingJobs.Clear();
             _inFlight.Clear();
+            for (int i = 0; i < _pendingColliderJobs.Count; i++)
+                _pendingColliderJobs[i].handle.Complete();
+            _pendingColliderJobs.Clear();
+            foreach (var kv in _activeChunks) kv.Value.colliderBaking = false;
         }
 
         private void ClearAllChunks()

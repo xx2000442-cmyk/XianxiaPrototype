@@ -1,0 +1,40 @@
+#pragma kernel BakeGrassHeightMask
+
+#include "Assets/_Project/Art/Shaders/XianxiaWorldGen.hlsl"
+
+RWTexture2D<float2> _OutHeightMask;
+float4 _BakeOriginSize;      // xy = renderOriginXZ, z = stepMeters, w = res
+float2 _BakeLogicalOffsetXZ; // InfiniteTerrainManager.CurrentOriginOffsetVector.xz
+
+[numthreads(8, 8, 1)]
+void BakeGrassHeightMask(uint3 tid : SV_DispatchThreadID)
+{
+    int res = (int)_BakeOriginSize.w;
+    if ((int)tid.x >= res || (int)tid.y >= res) return;
+
+    float2 renderXZ = _BakeOriginSize.xy + float2(tid.xy) * _BakeOriginSize.z;
+    float2 logicalXZ = renderXZ + _BakeLogicalOffsetXZ;
+
+    WorldSampleHLSL s = EvaluateWorldGen(logicalXZ);
+    const float eps = 1.2;
+    float hL = EvaluateWorldGen(logicalXZ + float2(-eps, 0.0)).height;
+    float hR = EvaluateWorldGen(logicalXZ + float2( eps, 0.0)).height;
+    float hD = EvaluateWorldGen(logicalXZ + float2(0.0, -eps)).height;
+    float hU = EvaluateWorldGen(logicalXZ + float2(0.0,  eps)).height;
+    float3 n = normalize(float3(hL - hR, 2.0 * eps, hD - hU));
+
+    float mask = saturate(s.weights.x + s.weights.y * 0.65);
+    if (n.y < 0.78 || s.pathMask > 0.25)
+    {
+        mask = 0.0;
+    }
+    else
+    {
+        mask *= WorldSmoothStep(0.78, 0.90, n.y) * (1.0 - WorldSmoothStep(0.10, 0.28, s.pathMask));
+    }
+
+    if (abs(logicalXZ.x) < 15.6 && abs(logicalXZ.y) < 12.6)
+        mask = 0.0;
+
+    _OutHeightMask[tid.xy] = float2(s.height, mask);
+}

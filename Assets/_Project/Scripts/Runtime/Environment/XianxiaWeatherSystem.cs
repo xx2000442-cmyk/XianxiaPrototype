@@ -70,7 +70,7 @@ namespace Xianxia.Runtime
         public float CurrentRainIntensity => _cur.rain;
 
         private WeatherParams _cur;
-        private bool _init;
+        private bool _init, _refsResolved;
         private Vector2 _cloudScrollXZ;
         private float _wetness, _lightningFlash, _lightningTimer = 7f, _thunderDelay = -1f, _autoTimer = 45f;
         private float _probeRefreshCooldown, _lastProbeCloudDark = -1f;
@@ -119,12 +119,14 @@ namespace Xianxia.Runtime
 
         private void ResolveRefs()
         {
+            if (_refsResolved && fluidWind != null && lighting != null) return;
             if (fluidWind == null) fluidWind = Object.FindAnyObjectByType<FluidWindFieldController>();
             if (lighting == null) lighting = Object.FindAnyObjectByType<SpatialLightingController>();
             if (meadowSeason == null) meadowSeason = Object.FindAnyObjectByType<MeadowSeasonController>();
             if (cameraRig == null) cameraRig = Object.FindAnyObjectByType<XianxiaCameraRig>();
             if (weatherVolume == null) { var go = GameObject.Find("Vol_Weather"); if (go != null) weatherVolume = go.GetComponent<Volume>(); }
             if (courtyardReflectionProbe == null) { var go = GameObject.Find("Courtyard_ReflectionProbe"); if (go != null) courtyardReflectionProbe = go.GetComponent<ReflectionProbe>(); }
+            _refsResolved = true;
         }
 
         private void EnsureAudio()

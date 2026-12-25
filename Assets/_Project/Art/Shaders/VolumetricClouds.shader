@@ -45,7 +45,8 @@ Shader "Hidden/Xianxia/URP/VolumetricClouds"
         float Eval3DCloudDetail(float3 posWS, float detailScale)
         {
             float2 scroll = _WeatherActive > 0.5 ? _WeatherCloudScrollXZ.xy : float2(0.0, 0.0);
-            float3 p = float3(posWS.x - scroll.x * 1.15, posWS.y * 1.4, posWS.z - scroll.y * 1.15) * detailScale;
+            float2 logXZ = posWS.xz + _WorldOriginOffset.xz;
+            float3 p = float3(logXZ.x - scroll.x * 1.15, posWS.y * 1.4, logXZ.y - scroll.y * 1.15) * detailScale;
             float n1 = MeadowNoise(p.xz + p.y * 0.43);
             float n2 = MeadowNoise(p.xz * 2.31 - p.y * 0.77 + float2(4.2, -2.7));
             float n3 = MeadowNoise(p.xz * 4.73 + p.y * 1.15 + float2(-8.1, 3.6));
@@ -60,7 +61,7 @@ Shader "Hidden/Xianxia/URP/VolumetricClouds"
             if (height01 <= 0.001 || height01 >= 0.999) return 0.0;
 
             float skyScale = max(_MeadowCloudParams.z, 0.004) * 0.55;
-            float macro = SampleUnifiedCloudCoverage(posWS.xz, skyScale);
+            float macro = SampleUnifiedCloudCoverage(posWS.xz + _WorldOriginOffset.xz, skyScale);
             float hShape = smoothstep(0.0, 0.22, height01) * smoothstep(1.0, 0.42, height01);
             float baseShape = macro * hShape;
             if (baseShape <= 0.01) return 0.0;
@@ -114,7 +115,7 @@ Shader "Hidden/Xianxia/URP/VolumetricClouds"
                 t1 = min(t1, cap);
                 if (t1 <= t0 + 1.0) return half4(0.0, 0.0, 0.0, 0.0);
 
-                const int steps = 28;
+                const int steps = 40;
                 float stepLen = (t1 - t0) / steps;
                 float t = t0 + CloudIGN(input.positionCS.xy) * stepLen;
 

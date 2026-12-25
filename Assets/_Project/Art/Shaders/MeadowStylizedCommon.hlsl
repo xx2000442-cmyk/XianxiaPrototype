@@ -12,6 +12,14 @@ float4 _MeadowCloudParams; // xy = driftVelXZ, z = cloudScale, w = cloudShadowSt
 float _MeadowSeasonSnow;
 float _MeadowGlobalsReady;
 
+// Coupled Weather globals (driven by XianxiaWeatherSystem)
+float4 _WeatherCloudScrollXZ; // xy = wind-advected offset XZ, z = coverage 0..1, w = darkness 0..1
+float4 _WeatherWindVecXZ;     // xy = live ambient wind XZ, z = speed, w = gustFactor
+float _WeatherRainIntensity;
+float _WeatherWetness;
+float _WeatherLightningFlash;
+float _WeatherActive;
+
 float MeadowHash21(float2 p)
 {
     p = frac(p * float2(127.1, 311.7));
@@ -63,8 +71,24 @@ void GetMeadowColors(
     }
 }
 
+float SampleUnifiedCloudCoverage(float2 worldXZ, float cloudScale)
+{
+    float2 scroll = _WeatherActive > 0.5 ? _WeatherCloudScrollXZ.xy : float2(0.0, 0.0);
+    float cov = _WeatherActive > 0.5 ? saturate(_WeatherCloudScrollXZ.z) : 0.42;
+    float2 uv1 = (worldXZ - scroll) * cloudScale;
+    float2 uv2 = (worldXZ - scroll * 0.72) * (cloudScale * 2.15) + float2(7.3, -4.1);
+    float fbm = MeadowNoise(uv1) * 0.68 + MeadowNoise(uv2) * 0.32;
+    float lo = lerp(0.66, 0.14, cov);
+    float hi = lerp(0.92, 0.56, cov);
+    return smoothstep(lo, hi, fbm);
+}
+
 float SampleMeadowCloudSun(float2 worldXZ, float timeSec, float2 cloudVel, float cloudScale)
 {
+    if (_WeatherActive > 0.5)
+    {
+        return 1.0 - SampleUnifiedCloudCoverage(worldXZ, cloudScale);
+    }
     float2 uv1 = (worldXZ - cloudVel * timeSec) * cloudScale;
     float2 uv2 = (worldXZ - cloudVel * timeSec * 0.72) * (cloudScale * 2.15) + float2(7.3, -4.1);
     float fbm = MeadowNoise(uv1) * 0.68 + MeadowNoise(uv2) * 0.32;

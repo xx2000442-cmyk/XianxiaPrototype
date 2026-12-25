@@ -14,6 +14,7 @@ namespace Xianxia.Runtime
         public PlayerInteractionController interactor;
         public AlchemyFurnaceStation furnace;
         public SpatialLightingController lighting;
+        public XianxiaWeatherSystem weather;
         public Transform CanvasRoot { get; private set; }
 
         private Font _font;
@@ -44,6 +45,7 @@ namespace Xianxia.Runtime
         private void Start()
         {
             if (lighting == null) lighting = FindAnyObjectByType<SpatialLightingController>();
+            if (weather == null) weather = FindAnyObjectByType<XianxiaWeatherSystem>();
         }
 
         private void EnsureEventSystem()
@@ -149,8 +151,9 @@ namespace Xianxia.Runtime
                 else
                 {
                     string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
+                    string wLabel = weather != null ? weather.CurrentWeatherLabel : "晴朗";
                     _lastTimeLabel = label;
-                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  O 四季  |  [/] 圆窗  |  K 剑气劈浪  |  L 风场  |  H 翼龙算法  |  J 惊避";
+                    next = $"{label}·{wLabel}（T时辰/R天气）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  O 四季  |  K 剑气  |  L 风场  |  H 翼龙";
                 }
                 if (next != _lastCtrlText) { _lastCtrlText = next; _controlsText.text = next; }
             }

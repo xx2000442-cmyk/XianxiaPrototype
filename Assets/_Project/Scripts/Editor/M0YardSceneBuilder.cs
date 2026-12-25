@@ -76,6 +76,7 @@ namespace Xianxia.Editor
             if (windCtrl != null) { windCtrl.followTarget = playerRefs.root; windCtrl.cultivator = playerRefs.controller; }
             var drakeCtrl = SpawnHexapodDrake(envRoot, terrain, playerRefs.root, playerRefs.controller, windCtrl);
             WireFlightAudioAndSlash(playerRefs.root.gameObject, playerRefs.controller, rigRefs.rig, windCtrl, drakeCtrl);
+            BuildWeatherSystem(envRoot, windCtrl, lightingCtrl, rigRefs.rig, playerRefs.root);
             if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
 
             IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs, playerRefs.controller, props.furnace);
@@ -812,6 +813,26 @@ namespace Xianxia.Editor
             slash.crescentMesh = swordAssets.crescentMesh;
             slash.slashMaterial = swordAssets.slashMat;
             slash.sparkMaterial = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_VfxAdditiveGlow.mat");
+        }
+
+        private static void BuildWeatherSystem(
+            Transform envRoot, FluidWindFieldController windCtrl, SpatialLightingController lightingCtrl,
+            XianxiaCameraRig rig, Transform playerRoot)
+        {
+            var go = new GameObject("WeatherSystem");
+            go.transform.SetParent(envRoot, false);
+            var rain = M1VfxBuilder.BuildWeatherRainSystems(go.transform);
+            var ws = go.AddComponent<XianxiaWeatherSystem>();
+            ws.fluidWind = windCtrl;
+            ws.lighting = lightingCtrl;
+            ws.meadowSeason = Object.FindAnyObjectByType<MeadowSeasonController>();
+            ws.cameraRig = rig;
+            ws.followTarget = playerRoot;
+            ws.rainParticles = rain.drops;
+            ws.rainSplashParticles = rain.splashes;
+            ws.SetWeatherImmediate(WeatherPreset.Clear);
+            var hud = Object.FindAnyObjectByType<AlchemyHudView>();
+            if (hud != null) hud.weather = ws;
         }
 
         private static GameObject MakeBox(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)

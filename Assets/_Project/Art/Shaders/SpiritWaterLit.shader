@@ -36,9 +36,35 @@ Shader "Xianxia/URP/SpiritWaterLit"
             half _EdgeFoamWidth;
         CBUFFER_END
 
+        float _WeatherRainIntensity;
+        float4 _WeatherWindVecXZ;
+
+        float WaterHash21(float2 p)
+        {
+            p = frac(p * float2(127.1, 311.7));
+            p += dot(p, p + 43.21);
+            return frac(p.x * p.y);
+        }
+
+        float2 RainRippleLayer(float2 xz, float t, float scale)
+        {
+            float2 g = xz * scale;
+            float2 id = floor(g);
+            float2 f = frac(g) - 0.5;
+            float rnd = WaterHash21(id);
+            float phase = frac(t * 1.65 + rnd);
+            float2 offset = (float2(WaterHash21(id + 3.1), WaterHash21(id + 7.7)) - 0.5) * 0.45;
+            float2 d = f - offset;
+            float dist = length(d) + 1e-4;
+            float env = (1.0 - phase) * smoothstep(0.48, 0.05, dist) * smoothstep(0.0, 0.06, phase);
+            float wave = sin((dist - phase * 0.48) * 38.0) * env;
+            return (d / dist) * wave;
+        }
+
         half3 ComputeWaterNormalWS(float3 posWS)
         {
-            float t = _Time.y * _WaveSpeed;
+            float windBoost = 1.0 + _WeatherWindVecXZ.z * 0.12;
+            float t = _Time.y * _WaveSpeed * lerp(1.0, 1.85, saturate(_WeatherWindVecXZ.z * 0.1));
             float2 p = posWS.xz * _WaveScale;
             float2 d1 = float2(0.84, 0.54);
             float2 d2 = float2(-0.42, 0.91);
@@ -46,7 +72,12 @@ Shader "Xianxia/URP/SpiritWaterLit"
             float c1 = cos(dot(p, d1) * 2.1 + t * 1.15);
             float c2 = cos(dot(p, d2) * 3.3 - t * 1.45);
             float c3 = cos(dot(p, d3) * 4.7 + t * 1.85);
-            float2 grad = (d1 * c1 * 0.50 + d2 * c2 * 0.32 + d3 * c3 * 0.18) * _WaveStrength;
+            float2 grad = (d1 * c1 * 0.50 + d2 * c2 * 0.32 + d3 * c3 * 0.18) * _WaveStrength * windBoost;
+            if (_WeatherRainIntensity > 0.01)
+            {
+                float2 rip = RainRippleLayer(posWS.xz, _Time.y, 1.45) + RainRippleLayer(posWS.xz + float2(1.7, 2.3), _Time.y + 0.37, 2.15) * 0.72;
+                grad += rip * (0.28 * saturate(_WeatherRainIntensity));
+            }
             return normalize(half3(-grad.x, 1.0, -grad.y));
         }
         ENDHLSL

@@ -14,6 +14,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Xianxia.Runtime::Xianxia.Runtime.XianxiaVolumetricFogFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: a8f66d2dcc3351348b9f8e1398f6072a, type: 3}
+--- !u!114 &-2712142519632665167
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 848d9aa3ab0a3d64b8a20cd43aaceb29, type: 3}
+  m_Name: XianxiaVolumetricCloudsFeature
+  m_EditorClassIdentifier: Xianxia.Runtime::Xianxia.Runtime.XianxiaVolumetricCloudsFeature
+  m_Active: 1
+  m_Shader: {fileID: 4800000, guid: 14531025cb656524e8f2f03838d5a31e, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -44,7 +58,8 @@ MonoBehaviour:
   - {fileID: 1190303096830585629}
   - {fileID: -7367663175145416755}
   - {fileID: 433657372090220525}
-  m_RendererFeatureMap: ad6b866f10d7b46cf6cbc0716cb0a44d1d6ba22d5cce8410cd17bbb460cdc099edbfaa1115a90406l
+  - {fileID: -2712142519632665167}
+  m_RendererFeatureMap: ad6b866f10d7b46cf6cbc0716cb0a44d1d6ba22d5cce8410cd17bbb460cdc099edbfaa1115a90406b1e50f79bf885cdal
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3

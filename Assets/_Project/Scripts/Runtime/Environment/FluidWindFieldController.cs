@@ -64,6 +64,12 @@ namespace Xianxia.Runtime
         public bool showDebugOverlay;
         public bool allowStandaloneGustHotkey = false;
 
+        [Header("Weather Coupling (Driven by XianxiaWeatherSystem)")]
+        public float weatherWindMultiplier = 1f;
+        public float weatherGustBonus;
+        public float weatherTurbulenceBonus;
+        public float weatherRainIntensity;
+
         public Vector2 CurrentAmbientWind { get; private set; }
         public float CurrentWindAngleDeg { get; private set; }
         public int ActiveGustWaveCount { get; private set; }
@@ -72,7 +78,7 @@ namespace Xianxia.Runtime
         private int _kAdvect, _kCurl, _kVort, _kDiv, _kJacobi, _kProject;
         private bool _kernelsReady, _originInit;
         private int _originCellX, _originCellZ;
-        private float _simTime, _lastEditorTick;
+        private float _simTime, _lastEditorTick, _squallTimer;
         private Vector3 _lastTargetPos;
         private readonly Vector4[] _splatPosRad = new Vector4[MaxSplats];
         private readonly Vector4[] _splatVel = new Vector4[MaxSplats];
@@ -193,8 +199,23 @@ namespace Xianxia.Runtime
             CurrentWindAngleDeg = angle;
             float rad = angle * Mathf.Deg2Rad;
             Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-            Vector2 baseWind = dir * (windSpeed + gustStrength * gustWave * 0.45f);
+            float effSpeed = windSpeed * Mathf.Max(0.2f, weatherWindMultiplier);
+            float effGust = gustStrength + weatherGustBonus;
+            float effTurb = turbulenceStrength + weatherTurbulenceBonus;
+            Vector2 baseWind = dir * (effSpeed + effGust * gustWave * 0.45f);
             CurrentAmbientWind = baseWind;
+            Shader.SetGlobalVector("_WeatherWindVecXZ", new Vector4(baseWind.x, baseWind.y, baseWind.magnitude, gustWave));
+
+            if (weatherRainIntensity > 0.65f)
+            {
+                _squallTimer -= dt;
+                if (_squallTimer <= 0f)
+                {
+                    _squallTimer = 4.2f;
+                    Vector3 upOrigin = target - new Vector3(dir.x, 0f, dir.y) * 18f;
+                    TriggerGustWave(upOrigin, new Vector3(dir.x, 0f, dir.y), 11.5f + weatherRainIntensity * 4.5f, 6.8f);
+                }
+            }
 
             int splatCount = BuildSplats(target, dt);
             int groups = Mathf.CeilToInt(res / 8f);
@@ -204,7 +225,7 @@ namespace Xianxia.Runtime
             fluidCompute.SetVector(IdGridBounds, new Vector4(minX, minZ, cellSize, 1f / worldCoverage));
             fluidCompute.SetFloat(IdDt, dt);
             fluidCompute.SetFloat(IdTimeSec, _simTime);
-            fluidCompute.SetVector(IdAmbientWind, new Vector4(baseWind.x, baseWind.y, gustStrength * (0.4f + gustWave * 0.6f), turbulenceStrength));
+            fluidCompute.SetVector(IdAmbientWind, new Vector4(baseWind.x, baseWind.y, effGust * (0.4f + gustWave * 0.6f), effTurb));
             fluidCompute.SetVector(IdSpringParams, new Vector4(windToBendGain, springStiffness, springDamping, vorticityStrength));
             fluidCompute.SetVector(IdObstacleBox, pavilionObstacle);
             fluidCompute.SetInt(IdSplatCount, splatCount);

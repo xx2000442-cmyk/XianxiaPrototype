@@ -73,7 +73,7 @@ Shader "Xianxia/URP/VelvetGrassLit"
             float2 windDir = normalize(_WindDirXZ.xy + float2(1e-4, 0.0));
             float phase = dot(inst.pos.xz, windDir) * _WindWaveFreq - _Time.y * _WindWaveSpeed + vcol.g * 1.1;
             float oceanWave = sin(phase) * 0.55 + sin(phase * 1.87 + inst.pos.z * 0.19) * 0.30 + 0.15;
-            float2 bendXZ = windDir * (oceanWave * _BaseBendStrength);
+            float2 bendXZ = windDir * (oceanWave * _BaseBendStrength + _WeatherWetness * 0.22 + _WeatherRainIntensity * 0.24);
 
             float2 fUV = (inst.pos.xz - _FluidWindBounds.xy) * _FluidWindBounds.zw;
             float edgeFade = saturate(min(min(fUV.x, 1.0 - fUV.x), min(fUV.y, 1.0 - fUV.y)) * 12.0) * saturate(_FluidWindActive);
@@ -177,7 +177,10 @@ Shader "Xianxia/URP/VelvetGrassLit"
                 half3 sss = mainLight.color * albedo * (backDot * _TranslucencyStrength * input.height01 * mainLight.shadowAttenuation * cloudSun);
 
                 half rootAO = lerp(0.76, 1.0, input.height01);
-                half3 color = (ambient + mainLight.color * (nDotL * shadow * lerp(0.62, 1.0, cloudSun))) * albedo * rootAO + sss;
+                half wetGrass = saturate(_WeatherWetness);
+                half3 wetSheen = mainLight.color * (pow(saturate(dot(viewDir, reflect(-mainLight.direction, input.normalWS))), 8.0) * wetGrass * 0.28 * input.height01);
+                half3 color = (ambient + mainLight.color * (nDotL * shadow * lerp(0.62, 1.0, cloudSun))) * albedo * lerp(1.0, 0.86, wetGrass) * rootAO + sss + wetSheen;
+                color += half3(0.42, 0.50, 0.66) * (_WeatherLightningFlash * albedo);
 
                 half extMask = saturate(_IndoorExteriorDim) * _ExteriorDimStrength;
                 color = ClampExposed(GetPreExposureMultiplier() * BlendDistanceFog(color, input.positionCS));

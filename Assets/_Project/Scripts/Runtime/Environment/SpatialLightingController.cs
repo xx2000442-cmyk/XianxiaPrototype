@@ -69,6 +69,17 @@ namespace Xianxia.Runtime
         private float _savedShadowDistance = -1f;
         private bool _moodInitialized;
 
+        private float _weatherSunMult = 1f, _weatherSkyDim = 1f, _weatherFogAdd, _weatherFogTintW, _weatherLanternAdd, _weatherLightning;
+        private Color _weatherFogTint = new Color(0.32f, 0.38f, 0.46f);
+
+        public void SetWeatherModulation(float sunMult, float skyDim, float fogAdd, Color fogTint, float fogTintWeight, float lanternAdd, float lightning)
+        {
+            _weatherSunMult = sunMult; _weatherSkyDim = skyDim; _weatherFogAdd = fogAdd;
+            _weatherFogTint = fogTint; _weatherFogTintW = Mathf.Clamp01(fogTintWeight);
+            _weatherLanternAdd = lanternAdd; _weatherLightning = Mathf.Clamp01(lightning);
+            ApplyCurrentLighting();
+        }
+
         private static LightingMood GetMood(TimeOfDayPreset preset)
         {
             if (preset == TimeOfDayPreset.Dusk)
@@ -174,26 +185,28 @@ namespace Xianxia.Runtime
         {
             float w = _lastIndoorWeight;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Color.Lerp(_activeMood.outSky, _activeMood.inSky, w);
-            RenderSettings.ambientEquatorColor = Color.Lerp(_activeMood.outEq, _activeMood.inEq, w);
+            RenderSettings.ambientSkyColor = Color.Lerp(_activeMood.outSky, _activeMood.inSky, w) * Mathf.Lerp(_weatherSkyDim, 1f, w);
+            RenderSettings.ambientEquatorColor = Color.Lerp(_activeMood.outEq, _activeMood.inEq, w) * Mathf.Lerp(_weatherSkyDim, 1f, w);
             RenderSettings.ambientGroundColor = Color.Lerp(_activeMood.outGnd, _activeMood.inGnd, w);
-            RenderSettings.fogColor = Color.Lerp(_activeMood.outFog, _activeMood.inFog, w);
-            RenderSettings.fogDensity = Mathf.Lerp(_activeMood.outFogDensity, _activeMood.inFogDensity, w);
+            Color baseFog = Color.Lerp(_activeMood.outFog, _activeMood.inFog, w);
+            RenderSettings.fogColor = Color.Lerp(baseFog, _weatherFogTint, _weatherFogTintW * (1f - w * 0.65f));
+            RenderSettings.fogDensity = Mathf.Lerp(_activeMood.outFogDensity, _activeMood.inFogDensity, w) + _weatherFogAdd * (1f - w * 0.65f);
 
             if (directionalSun != null)
             {
                 directionalSun.transform.rotation = Quaternion.Euler(_activeMood.sunEuler);
-                directionalSun.color = _activeMood.sunColor;
-                directionalSun.intensity = Mathf.Lerp(_activeMood.outdoorSun, _activeMood.indoorSun, w);
+                directionalSun.color = Color.Lerp(_activeMood.sunColor, new Color(0.84f, 0.90f, 1.0f), _weatherLightning * 0.7f);
+                float outSun = _activeMood.outdoorSun * _weatherSunMult + _weatherLightning * 1.6f;
+                directionalSun.intensity = Mathf.Lerp(outSun, _activeMood.indoorSun, w);
             }
 
             // Only update cloned skybox at runtime so Edit-mode asset stays clean Noon.
             if (Application.isPlaying && _runtimeSkybox != null)
             {
-                _runtimeSkybox.SetColor("_SkyTint", _activeMood.skyTint);
+                _runtimeSkybox.SetColor("_SkyTint", Color.Lerp(_activeMood.skyTint, new Color(0.28f, 0.34f, 0.42f), _weatherFogTintW));
                 _runtimeSkybox.SetColor("_GroundColor", _activeMood.skyGround);
-                _runtimeSkybox.SetFloat("_Exposure", _activeMood.skyExposure);
-                _runtimeSkybox.SetFloat("_AtmosphereThickness", _activeMood.skyAtmosphere);
+                _runtimeSkybox.SetFloat("_Exposure", _activeMood.skyExposure * Mathf.Lerp(_weatherSkyDim, 1.2f, _weatherLightning));
+                _runtimeSkybox.SetFloat("_AtmosphereThickness", _activeMood.skyAtmosphere + _weatherFogTintW * 0.35f);
             }
 
             if (windowSpotLight != null)
@@ -212,7 +225,7 @@ namespace Xianxia.Runtime
             if (furnaceFlicker != null) furnaceFlicker.baseIntensity = Mathf.Lerp(furnaceIntensityRange.x, furnaceIntensityRange.y, w);
             if (exteriorScenicLights != null)
                 for (int i = 0; i < exteriorScenicLights.Length; i++)
-                    if (exteriorScenicLights[i] != null) exteriorScenicLights[i].intensity = _activeMood.scenicLantern;
+                    if (exteriorScenicLights[i] != null) exteriorScenicLights[i].intensity = _activeMood.scenicLantern + _weatherLanternAdd;
 
             if (Application.isPlaying && adjustShadowDistance && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {

@@ -229,5 +229,48 @@ namespace Xianxia.Editor
             AssetDatabase.SaveAssets();
             return (mesh, mat);
         }
+
+        public static (ParticleSystem drops, ParticleSystem splashes) BuildWeatherRainSystems(Transform parent)
+        {
+            const string rainMatPath = "Assets/_Project/Art/Materials/Mat_WeatherRainStreak.mat";
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var rMat = AssetDatabase.LoadAssetAtPath<Material>(rainMatPath);
+            if (rMat == null) { rMat = new Material(sh); AssetDatabase.CreateAsset(rMat, rainMatPath); } else rMat.shader = sh;
+            rMat.SetFloat("_Surface", 1f); rMat.SetFloat("_Blend", 0f); rMat.SetFloat("_ZWrite", 0f);
+            rMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            rMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            rMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            rMat.SetOverrideTag("RenderType", "Transparent");
+            rMat.renderQueue = 3000;
+            rMat.SetColor("_BaseColor", new Color(0.80f, 0.88f, 0.96f, 0.50f));
+            EditorUtility.SetDirty(rMat);
+
+            var dropGo = new GameObject("WeatherRainDrops"); dropGo.transform.SetParent(parent, false);
+            var drops = dropGo.AddComponent<ParticleSystem>();
+            var dm = drops.main; dm.loop = true; dm.playOnAwake = true; dm.simulationSpace = ParticleSystemSimulationSpace.World;
+            dm.maxParticles = 1400; dm.startLifetime = 0.85f; dm.startSpeed = 0f;
+            dm.startSize = new ParticleSystem.MinMaxCurve(0.014f, 0.026f);
+            dm.startColor = new Color(0.84f, 0.92f, 1.0f, 0.42f);
+            var dem = drops.emission; dem.rateOverTime = 0f;
+            var dsh = drops.shape; dsh.shapeType = ParticleSystemShapeType.Box; dsh.scale = new Vector3(38f, 1.5f, 38f);
+            var dvel = drops.velocityOverLifetime; dvel.enabled = true; dvel.space = ParticleSystemSimulationSpace.World; dvel.y = -24f;
+            var dr = drops.GetComponent<ParticleSystemRenderer>();
+            dr.renderMode = ParticleSystemRenderMode.Stretch; dr.velocityScale = 0.062f; dr.lengthScale = 3.2f;
+            dr.sharedMaterial = rMat; dr.shadowCastingMode = ShadowCastingMode.Off; dr.receiveShadows = false;
+
+            var mistGo = new GameObject("WeatherRainMist"); mistGo.transform.SetParent(parent, false);
+            var splashes = mistGo.AddComponent<ParticleSystem>();
+            var sm = splashes.main; sm.loop = true; sm.playOnAwake = true; sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.maxParticles = 160; sm.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.65f); sm.startSpeed = 0.4f;
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.62f);
+            sm.startColor = new Color(0.82f, 0.89f, 0.96f, 0.20f);
+            var sem = splashes.emission; sem.rateOverTime = 0f;
+            var ssh = splashes.shape; ssh.shapeType = ParticleSystemShapeType.Box; ssh.scale = new Vector3(32f, 0.25f, 32f);
+            ApplySoftAlphaFade(splashes, 0.2f, 0.8f);
+            var sr = splashes.GetComponent<ParticleSystemRenderer>();
+            sr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(SmokeMatPath) ?? AssetDatabase.LoadAssetAtPath<Material>(AddMatPath);
+            sr.shadowCastingMode = ShadowCastingMode.Off;
+            return (drops, splashes);
+        }
     }
 }

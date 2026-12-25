@@ -11,7 +11,7 @@ namespace Xianxia.Runtime
     {
         private const int SampleRate = 22050;
         private static AudioSource _source;
-        private static AudioClip _herbClip, _ventClip, _bellClip, _boomClip, _unsheatheClip, _landClip, _slashClip, _boostClip;
+        private static AudioClip _herbClip, _ventClip, _bellClip, _boomClip, _unsheatheClip, _landClip, _slashClip, _boostClip, _rainLoopClip, _thunderClip;
         private static AudioClip[] _fireClips;
 
         public static void PlayHerbPickup()
@@ -78,6 +78,51 @@ namespace Xianxia.Runtime
             if (!Application.isPlaying) return;
             if (_boostClip == null) _boostClip = MakeToneSweep("Sfx_BoostIgnite", 0.36f, 320f, 980f, 0.52f, 0.55f, false);
             Play(_boostClip, 0.56f);
+        }
+
+        public static AudioClip GetRainLoopClip()
+        {
+            if (_rainLoopClip != null) return _rainLoopClip;
+            int n = Mathf.RoundToInt(SampleRate * 3.5f);
+            var data = new float[n];
+            var rng = new System.Random(202607);
+            float lp = 0f, hpPrev = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                lp = lp * 0.86f + w * 0.14f;
+                float hp = w - hpPrev * 0.78f; hpPrev = w;
+                float drop = (rng.NextDouble() < 0.0022) ? ((float)rng.NextDouble() * 0.45f) : 0f;
+                data[i] = Mathf.Clamp((lp * 0.42f + hp * 0.18f + drop) * 0.55f, -1f, 1f);
+            }
+            _rainLoopClip = AudioClip.Create("Sfx_RainLoop", n, 1, SampleRate, false);
+            _rainLoopClip.SetData(data, 0);
+            return _rainLoopClip;
+        }
+
+        public static void PlayThunder()
+        {
+            if (!Application.isPlaying) return;
+            if (_thunderClip == null)
+            {
+                int n = Mathf.RoundToInt(SampleRate * 2.6f);
+                var data = new float[n];
+                var rng = new System.Random(9099);
+                float lp1 = 0f, lp2 = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)n;
+                    float w = (float)rng.NextDouble() * 2f - 1f;
+                    lp1 = lp1 * 0.94f + w * 0.06f;
+                    lp2 = lp2 * 0.96f + lp1 * 0.04f;
+                    float rumble = 0.7f + 0.3f * Mathf.Sin(t * 28f) * Mathf.Exp(-t * 1.4f);
+                    float env = Mathf.Min(1f, t * 24f) * Mathf.Exp(-t * 1.95f);
+                    data[i] = Mathf.Clamp(lp2 * rumble * env * 6.5f, -1f, 1f);
+                }
+                _thunderClip = AudioClip.Create("Sfx_Thunder", n, 1, SampleRate, false);
+                _thunderClip.SetData(data, 0);
+            }
+            Play(_thunderClip, 0.85f);
         }
 
         private static void Play(AudioClip clip, float volume)

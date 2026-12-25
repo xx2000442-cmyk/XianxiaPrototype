@@ -37,7 +37,7 @@ namespace Xianxia.Runtime
         public MeadowSeason currentSeason = MeadowSeason.Spring;
         public float transitionSpeed = 1.15f;
         public Vector2 cloudDriftVelocity = new Vector2(1.4f, 0.65f);
-        public float cloudScale = 0.022f;
+        public float cloudScale = 0.011f;
         [Range(0f, 1f)] public float cloudShadowStrength = 0.78f;
 
         private Palette _cur;

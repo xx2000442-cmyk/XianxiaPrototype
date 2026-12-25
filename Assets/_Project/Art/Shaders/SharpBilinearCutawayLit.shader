@@ -59,6 +59,8 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
         float4 _IndoorCircleNoise;  // x: noiseAmpMeters, y: noiseScale, z: centerOffsetY, w: unused
         float4 _WorldOriginOffset;
         float _IndoorExteriorDim;
+        float _WeatherWetness;
+        float _WeatherLightningFlash;
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -260,6 +262,8 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 #endif
 
                 half extMask = saturate(_IndoorExteriorDim) * _ExteriorDimStrength;
+                half wet = saturate(_WeatherWetness) * _ExteriorDimStrength;
+                tex.rgb *= lerp(1.0, 0.74, wet);
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
                 inputData.normalWS = normalize(input.normalWS);
@@ -269,6 +273,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 half normalVariance = saturate(0.25 * (dot(dndu, dndu) + dot(dndv, dndv)));
                 half rough = 1.0 - _Smoothness;
                 rough = sqrt(saturate(rough * rough + min(2.0 * normalVariance, 0.18)));
+                rough = lerp(rough, 0.18, wet * 0.85);
 
                 SurfaceData surfaceData = (SurfaceData)0;
                 surfaceData.albedo = tex.rgb;

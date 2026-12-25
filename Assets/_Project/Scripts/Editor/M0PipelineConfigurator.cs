@@ -17,9 +17,12 @@ namespace Xianxia.Editor
             ConfigureRenderPipelineAsset();
             ConfigureRendererAndFeatures();
             EnsureAlwaysIncludedShaders(
+                "Hidden/Xianxia/URP/VolumetricClouds",
                 "Hidden/Xianxia/URP/VolumetricFog",
                 "Hidden/Xianxia/URP/InteractOutline",
-                "Xianxia/URP/PixelFoliageLit");
+                "Xianxia/URP/PixelFoliageLit",
+                "Xianxia/URP/MeadowStylizedTerrain",
+                "Xianxia/URP/VelvetGrassLit");
         }
 
         private static void EnsureAlwaysIncludedShaders(params string[] shaderNames)
@@ -115,6 +118,14 @@ namespace Xianxia.Editor
             {
                 ssrFeature.afterOpaque = false;
                 EditorUtility.SetDirty(ssrFeature);
+            }
+
+            var cloudFeature = EnsureRendererFeature(
+                rendererData, typeof(XianxiaVolumetricCloudsFeature)) as XianxiaVolumetricCloudsFeature;
+            if (cloudFeature != null)
+            {
+                cloudFeature.shader = Shader.Find("Hidden/Xianxia/URP/VolumetricClouds");
+                EditorUtility.SetDirty(cloudFeature);
             }
 
             var volFeature = EnsureRendererFeature(

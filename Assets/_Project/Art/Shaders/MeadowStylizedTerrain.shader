@@ -101,6 +101,8 @@ Shader "Xianxia/URP/MeadowStylizedTerrain"
                 half3 rockCol = lerp(rockRaw, snowCol * 0.90, _MeadowSeasonSnow * 0.45) * lerp(0.72, 1.0, cloudSun);
                 half3 peakCol = lerp(peakRaw, snowCol, _MeadowSeasonSnow * 0.65) * lerp(0.78, 1.0, cloudSun);
                 half3 albedo = grassCol * w.r + pathCol * w.g + rockCol * w.b + peakCol * w.a;
+                half wetTerrain = saturate(_WeatherWetness) * (1.0 - _MeadowSeasonSnow);
+                albedo *= lerp(1.0, 0.78, wetTerrain);
 
                 half extMask = saturate(_IndoorExteriorDim) * _ExteriorDimStrength;
                 InputData inputData = (InputData)0;
@@ -117,12 +119,13 @@ Shader "Xianxia/URP/MeadowStylizedTerrain"
                 surfaceData.albedo = albedo;
                 surfaceData.alpha = 1.0;
                 surfaceData.metallic = 0.0;
-                surfaceData.smoothness = _Smoothness;
+                surfaceData.smoothness = lerp(_Smoothness, 0.56, wetTerrain);
                 surfaceData.occlusion = 1.0;
                 surfaceData.normalTS = half3(0, 0, 1);
 
                 URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
                     inputData, surfaceData, false, true, false, false, true, false, true);
+                color.rgb += half3(0.45, 0.52, 0.65) * (_WeatherLightningFlash * albedo);
 
                 color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
                 color.rgb *= lerp(1.0, 0.72, extMask);

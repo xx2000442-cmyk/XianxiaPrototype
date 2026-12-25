@@ -74,6 +74,7 @@ namespace Xianxia.Editor
             playerRefs.controller.cameraRig = rigRefs.rig;
             playerRefs.controller.furnaceTarget = props.furnace;
             if (windCtrl != null) { windCtrl.followTarget = playerRefs.root; windCtrl.cultivator = playerRefs.controller; }
+            SpawnHexapodDrake(envRoot, terrain, playerRefs.root);
             if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
 
             IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs, playerRefs.controller, props.furnace);
@@ -760,6 +761,20 @@ namespace Xianxia.Editor
 
             M0PipelineConfigurator.BuildSceneProbes(pavilion);
             return trigger;
+        }
+
+        private static void SpawnHexapodDrake(Transform envRoot, Terrain terrain, Transform playerRoot)
+        {
+            GameObject prefab = M4HexapodDrakeImporter.EnsureDrakePrefab(true);
+            if (prefab == null) return;
+            var inst = PrefabUtility.InstantiatePrefab(prefab, envRoot) as GameObject;
+            if (inst == null) return;
+            float groundY = M0TerrainBuilder.SampleWorldHeight(terrain, -7.5f, -16.8f);
+            inst.transform.position = new Vector3(-7.5f, groundY + 0.72f, -16.8f);
+            inst.transform.rotation = Quaternion.Euler(0f, 25f, 0f);
+            var companion = inst.GetComponent<HexapodDrakeMeadowCompanion>() ?? inst.AddComponent<HexapodDrakeMeadowCompanion>();
+            companion.controller = inst.GetComponent<ProceduralControl.ProceduralCreatureController>();
+            companion.playerTarget = playerRoot;
         }
 
         private static GameObject MakeBox(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)

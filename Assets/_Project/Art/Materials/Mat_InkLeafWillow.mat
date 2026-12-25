@@ -31,6 +31,7 @@ Material:
     m_Floats:
     - _ArcBendMode: 0
     - _BendStrength: 0.25
+    - _CardFlutterStrength: 0.45
     - _Cutoff: 0.36
     - _ExteriorDimStrength: 1
     - _FluidBendScale: 0.3

@@ -36,6 +36,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
         _ArcBendMode("Arc-Length Bend Mode (Reeds/Grass)", Float) = 1.0
         _FluidBendScale("Fluid Wind Bend Scale", Range(0.0, 2.5)) = 1.0
         _TipFlutterStrength("Plume Tip Flutter", Range(0.0, 0.5)) = 0.14
+        _CardFlutterStrength("Leaf Card Flutter (Translate Mode)", Range(0.0, 1.5)) = 0.0
     }
 
     SubShader
@@ -79,6 +80,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
             half _ArcBendMode;
             half _FluidBendScale;
             half _TipFlutterStrength;
+            half _CardFlutterStrength;
         CBUFFER_END
 
         // Global uniforms outside UnityPerMaterial to preserve SRP Batcher + GPU Instancing compatibility.
@@ -180,7 +182,20 @@ Shader "Xianxia/URP/PixelFoliageLit"
             }
             else
             {
+                // Whole-card sway driven by the fluid field (per-card weight baked into vertex color R).
                 posWS += float3(bendXZ.x, -bendMag * 0.14, bendXZ.y) * (swayMask * 0.45);
+
+                // Hinged card flutter: the lower leaf edge stays put while the upper edge flaps.
+                // Arc-bend would tear these scattered billboard quads apart, so cards get their own
+                // fan motion instead - this is what makes tree canopies read as "wind" up close.
+                float cardT = saturate(uvY);
+                float flapPhase = timeSec * 4.6 + dot(rootWS.xz, float2(2.13, 1.37)) + positionOS.x * 0.85;
+                float flapOsc = sin(flapPhase) * 0.62 + sin(flapPhase * 1.77 + 1.3) * 0.38;
+                float2 perpDir2 = float2(-bendDir.y, bendDir.x);
+                float2 flap = (perpDir2 * (flapOsc * 0.8) + bendDir * 0.35)
+                            * (_CardFlutterStrength * swayMask * cardT * (0.30 + bendMag * 0.55));
+                posWS += float3(flap.x, 0.0, flap.y);
+
                 outGust = saturate(bendMag * 0.5) * swayMask;
             }
             return posWS;

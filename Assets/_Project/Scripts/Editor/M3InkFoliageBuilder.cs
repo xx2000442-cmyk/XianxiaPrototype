@@ -170,23 +170,17 @@ namespace Xianxia.Editor
 
         private static ParticleSystem BuildFluidWindChaff(Transform root)
         {
-            string matPath = MatDir + "/Mat_FluidWindChaff.mat";
-            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); } else mat.shader = sh;
-            mat.SetColor("_BaseColor", new Color(0.46f, 0.42f, 0.34f, 0.85f));
-            EditorUtility.SetDirty(mat);
-
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_VfxAdditiveGlow.mat");
             var go = new GameObject("FluidWindChaff"); go.transform.SetParent(root, false); go.transform.position = new Vector3(-22f, 2.2f, 0f);
             var ps = go.AddComponent<ParticleSystem>(); var main = ps.main;
             main.loop = true; main.prewarm = true; main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 180; main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 7f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 2.8f); main.startSize = new ParticleSystem.MinMaxCurve(0.055f, 0.115f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.36f, 0.33f, 0.27f, 0.82f), new Color(0.68f, 0.62f, 0.48f, 0.78f));
-            var em = ps.emission; em.rateOverTime = 36f;
+            main.maxParticles = 140; main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 7f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 2.8f); main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.08f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.86f, 0.82f, 0.68f, 0.55f), new Color(0.98f, 0.95f, 0.84f, 0.45f));
+            var em = ps.emission; em.rateOverTime = 20f;
             var shMod = ps.shape; shMod.shapeType = ParticleSystemShapeType.Box; shMod.scale = new Vector3(36f, 4.0f, 36f);
             var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.08f; r.lengthScale = 1.9f;
+            r.renderMode = ParticleSystemRenderMode.Billboard;
             r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             return ps;
         }

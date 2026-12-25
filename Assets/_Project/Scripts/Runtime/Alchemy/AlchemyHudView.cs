@@ -69,9 +69,9 @@ namespace Xianxia.Runtime
             Transform root = canvasGo.transform;
             CanvasRoot = root;
 
-            var ctrlBar = MakePanel("ControlsBar", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -20), new Vector2(680, 36), new Color(0.07f, 0.09f, 0.12f, 0.80f), true);
+            var ctrlBar = MakePanel("ControlsBar", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -20), new Vector2(810, 36), new Color(0.07f, 0.09f, 0.12f, 0.80f), true);
             _ctrlTopLine = ctrlBar.Find("GoldTopLine")?.GetComponent<Image>();
-            _controlsText = MakeText("ControlsTxt", ctrlBar, "时辰：正午（T 切换）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  K 阵风  |  L 风场", 15, TextAnchor.MiddleLeft, new Vector2(14, 0), new Vector2(652, 36), new Color(0.92f, 0.91f, 0.86f));
+            _controlsText = MakeText("ControlsTxt", ctrlBar, "时辰：正午（T 切换）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  K 阵风  |  L 风场  |  H 翼龙算法  |  J 惊避", 15, TextAnchor.MiddleLeft, new Vector2(14, 0), new Vector2(782, 36), new Color(0.92f, 0.91f, 0.86f));
             var invBox = MakePanel("InventoryBox", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -24), new Vector2(280, 220), new Color(0.08f, 0.10f, 0.13f, 0.78f), true);
             MakeText("InvTitle", invBox, "灵 囊", 22, TextAnchor.UpperLeft, new Vector2(16, -12), new Vector2(248, 30), new Color(0.98f, 0.85f, 0.45f));
             _inventoryText = MakeText("InvBody", invBox, "", 17, TextAnchor.UpperLeft, new Vector2(16, -46), new Vector2(248, 162), Color.white);
@@ -150,7 +150,7 @@ namespace Xianxia.Runtime
                 {
                     string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
                     _lastTimeLabel = label;
-                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  [/] 圆窗  |  K 阵风  |  L 风场";
+                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  [/] 圆窗  |  K 阵风  |  L 风场  |  H 翼龙算法  |  J 惊避";
                 }
                 if (next != _lastCtrlText) { _lastCtrlText = next; _controlsText.text = next; }
             }

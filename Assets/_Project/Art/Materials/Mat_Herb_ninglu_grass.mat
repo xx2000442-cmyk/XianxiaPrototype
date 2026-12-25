@@ -41,6 +41,7 @@ Material:
     - _Smoothness: 0.55
     - _UseDitherCutaway: 0
     - _UseSharpBilinear: 0
+    - _UseVertexColor: 0
     m_Colors:
     - _BaseColor: {r: 0.34, g: 0.78, b: 0.94, a: 1}
     - _EmissionColor: {r: 0.289, g: 0.663, b: 0.799, a: 0.85}

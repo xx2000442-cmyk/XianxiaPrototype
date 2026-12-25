@@ -11,6 +11,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
         _UseDitherCutaway("Use Dither Cutaway", Float) = 0.0
         _BuildingCutMask("Building Circular Cutaway Mask", Float) = 0.0
         _ExteriorDimStrength("Exterior Dim Strength", Range(0.0, 1.0)) = 0.0
+        _UseVertexColor("Multiply Vertex Color", Float) = 0.0
         _PixelSpecularSteps("Pixel Specular Steps", Float) = 0.0
         _PixelSpecularStrength("Pixel Specular Strength", Range(0.0, 2.0)) = 0.0
         _PixelSpecularPower("Pixel Specular Power", Range(4.0, 128.0)) = 28.0
@@ -43,6 +44,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             half _UseDitherCutaway;
             half _BuildingCutMask;
             half _ExteriorDimStrength;
+            half _UseVertexColor;
             half _PixelSpecularSteps;
             half _PixelSpecularStrength;
             half _PixelSpecularPower;
@@ -206,6 +208,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
+                float4 color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -216,6 +219,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS   : TEXCOORD2;
                 half3 vertexSH    : TEXCOORD3;
+                half4 color       : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -231,6 +235,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 output.normalWS = n.normalWS;
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.vertexSH = SampleSHVertex(n.normalWS);
+                output.color = input.color;
                 return output;
             }
             void frag(
@@ -248,6 +253,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                     ? ComputeSharpBilinearUV(input.uv, _BaseMap_TexelSize)
                     : input.uv;
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, sampleUV) * _BaseColor;
+                tex.rgb *= lerp(half3(1.0, 1.0, 1.0), input.color.rgb, _UseVertexColor);
 
                 #if defined(_ALPHATEST_ON)
                     clip(tex.a - _Cutoff);

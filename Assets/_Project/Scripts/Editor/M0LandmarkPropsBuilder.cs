@@ -32,7 +32,7 @@ namespace Xianxia.Editor
         {
             var pond = new GameObject("SpiritSpringPond").transform;
             pond.SetParent(parent, false);
-            pond.position = new Vector3(-6.5f, 0f, 1.2f);
+            pond.position = new Vector3(-11.4f, 0f, 1.4f);
 
             // Outer stone coping curbs framing a 3.4 x 4.8 basin.
             MakeBox("Rim_N", pond, new Vector3(0f, 0.13f, 2.28f), new Vector3(3.4f, 0.26f, 0.24f), stoneMat);
@@ -138,16 +138,16 @@ namespace Xianxia.Editor
             var grp = new GameObject("CourtyardCurbsAndGate").transform;
             grp.SetParent(parent, false);
 
-            // Low architectural perimeter curbs leaving South & East trailheads open.
-            MakeBox("Curb_N", grp, new Vector3(0f, 0.12f, 8.87f), new Vector3(18.0f, 0.24f, 0.26f), stoneMat);
-            MakeBox("Curb_W", grp, new Vector3(-8.87f, 0.12f, 0f), new Vector3(0.26f, 0.24f, 17.5f), stoneMat);
-            MakeBox("Curb_S_L", grp, new Vector3(-5.65f, 0.12f, -8.87f), new Vector3(6.7f, 0.24f, 0.26f), stoneMat);
-            MakeBox("Curb_S_R", grp, new Vector3(5.65f, 0.12f, -8.87f), new Vector3(6.7f, 0.24f, 0.26f), stoneMat);
-            MakeBox("Curb_E_N", grp, new Vector3(8.87f, 0.12f, 4.6f), new Vector3(0.26f, 0.24f, 8.8f), stoneMat);
-            MakeBox("Curb_E_S", grp, new Vector3(8.87f, 0.12f, -6.1f), new Vector3(0.26f, 0.24f, 5.8f), stoneMat);
+            // Low architectural perimeter curbs framing the 30x24 courtyard, leaving South & East trailheads open.
+            MakeBox("Curb_N", grp, new Vector3(0f, 0.12f, 11.87f), new Vector3(30.0f, 0.24f, 0.26f), stoneMat);
+            MakeBox("Curb_W", grp, new Vector3(-14.87f, 0.12f, 0f), new Vector3(0.26f, 0.24f, 23.5f), stoneMat);
+            MakeBox("Curb_S_L", grp, new Vector3(-8.85f, 0.12f, -11.87f), new Vector3(12.3f, 0.24f, 0.26f), stoneMat);
+            MakeBox("Curb_S_R", grp, new Vector3(8.85f, 0.12f, -11.87f), new Vector3(12.3f, 0.24f, 0.26f), stoneMat);
+            MakeBox("Curb_E_N", grp, new Vector3(14.87f, 0.12f, 6.2f), new Vector3(0.26f, 0.24f, 11.6f), stoneMat);
+            MakeBox("Curb_E_S", grp, new Vector3(14.87f, 0.12f, -7.6f), new Vector3(0.26f, 0.24f, 8.8f), stoneMat);
 
-            lights.Add(BuildStoneLantern("StoneLantern_South_L", grp, new Vector3(-2.55f, 0f, -8.85f), stoneMat, capMat, emissiveMat, 9.0f));
-            lights.Add(BuildStoneLantern("StoneLantern_South_R", grp, new Vector3(2.55f, 0f, -8.85f), stoneMat, capMat, emissiveMat, 9.0f));
+            lights.Add(BuildStoneLantern("StoneLantern_South_L", grp, new Vector3(-2.85f, 0f, -11.85f), stoneMat, capMat, emissiveMat, 9.0f));
+            lights.Add(BuildStoneLantern("StoneLantern_South_R", grp, new Vector3(2.85f, 0f, -11.85f), stoneMat, capMat, emissiveMat, 9.0f));
         }
 
         private static void BuildSouthWestTrailAndDeck(
@@ -156,7 +156,7 @@ namespace Xianxia.Editor
             var grp = new GameObject("SW_TrailAndOverlook").transform;
             grp.SetParent(parent, false);
 
-            Vector2[] pts = { new Vector2(0f, -9.5f), new Vector2(-6f, -24f), new Vector2(-20f, -40f), new Vector2(-12f, -56f) };
+            Vector2[] pts = { new Vector2(0f, -12.5f), new Vector2(-6f, -28f), new Vector2(-16f, -44f) };
             int stepIdx = 0;
             for (int s = 0; s < pts.Length - 1; s++)
             {
@@ -173,13 +173,13 @@ namespace Xianxia.Editor
                 }
             }
 
-            float deckY = M0TerrainBuilder.SampleWorldHeight(terrain, -12f, -56f) + 0.15f;
+            float deckY = M0TerrainBuilder.SampleWorldHeight(terrain, -16f, -44f) + 0.15f;
             var deck = new GameObject("SW_CliffOverlookDeck").transform;
             deck.SetParent(grp, false);
-            deck.position = new Vector3(-12f, deckY, -56f);
+            deck.position = new Vector3(-16f, deckY, -44f);
             MakeBox("DeckFloor", deck, Vector3.zero, new Vector3(6.4f, 0.22f, 5.2f), woodMat);
-            Vector3[] stilts = { new Vector3(-2.8f, -6f, -2.2f), new Vector3(2.8f, -6f, -2.2f), new Vector3(-2.8f, -6f, 2.2f), new Vector3(2.8f, -6f, 2.2f) };
-            for (int i = 0; i < stilts.Length; i++) MakeBox($"Stilt_{i}", deck, stilts[i], new Vector3(0.32f, 12f, 0.32f), capMat);
+            Vector3[] stilts = { new Vector3(-2.8f, -1.2f, -2.2f), new Vector3(2.8f, -1.2f, -2.2f), new Vector3(-2.8f, -1.2f, 2.2f), new Vector3(2.8f, -1.2f, 2.2f) };
+            for (int i = 0; i < stilts.Length; i++) MakeBox($"Stilt_{i}", deck, stilts[i], new Vector3(0.32f, 2.4f, 0.32f), capMat);
             MakeBox("Rail_S", deck, new Vector3(0f, 0.95f, -2.48f), new Vector3(6.4f, 0.12f, 0.12f), capMat);
             MakeBox("Rail_W", deck, new Vector3(-3.08f, 0.95f, 0f), new Vector3(0.12f, 0.12f, 5.0f), capMat);
             MakeBox("Rail_E", deck, new Vector3(3.08f, 0.95f, 0f), new Vector3(0.12f, 0.12f, 5.0f), capMat);
@@ -193,17 +193,17 @@ namespace Xianxia.Editor
             var grp = new GameObject("East_TrestleAndPavilion").transform;
             grp.SetParent(parent, false);
 
-            Vector3 p0 = new Vector3(9.5f, 0.05f, -1.5f);
-            Vector3 p1 = new Vector3(20.0f, M0TerrainBuilder.SampleWorldHeight(terrain, 20f, 2f) + 0.35f, 2.0f);
-            float pavY = M0TerrainBuilder.SampleWorldHeight(terrain, 29.5f, 9.5f) + 0.18f;
-            Vector3 p2 = new Vector3(27.2f, pavY + 0.05f, 7.6f);
+            Vector3 p0 = new Vector3(15.5f, 0.05f, -1.5f);
+            Vector3 p1 = new Vector3(26.0f, M0TerrainBuilder.SampleWorldHeight(terrain, 26f, 2f) + 0.25f, 2.0f);
+            float pavY = M0TerrainBuilder.SampleWorldHeight(terrain, 36.0f, 8.0f) + 0.18f;
+            Vector3 p2 = new Vector3(33.6f, pavY + 0.05f, 6.4f);
 
             BuildTrestleSegment("Trestle_Seg0", grp, p0, p1, 2.5f, woodMat, capMat);
             BuildTrestleSegment("Trestle_Seg1", grp, p1, p2, 2.5f, woodMat, capMat);
 
             var pav = new GameObject("East_LookoutPavilion").transform;
             pav.SetParent(grp, false);
-            pav.position = new Vector3(29.5f, pavY, 9.5f);
+            pav.position = new Vector3(36.0f, pavY, 8.0f);
             MakeBox("Plinth", pav, new Vector3(0f, -1.1f, 0f), new Vector3(6.0f, 2.2f, 6.0f), stoneMat);
             MakeBox("Deck", pav, Vector3.zero, new Vector3(5.8f, 0.24f, 5.8f), woodMat);
 

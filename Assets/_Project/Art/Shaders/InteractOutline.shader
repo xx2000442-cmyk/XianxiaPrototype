@@ -18,18 +18,30 @@ Shader "Hidden/Xianxia/URP/InteractOutline"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; };
-            struct Varyings { float4 positionCS : SV_POSITION; };
+            TEXTURE2D(_OutlineBaseMap);
+            SAMPLER(sampler_OutlineBaseMap);
+            float _OutlineAlphaClip;
+            float _OutlineCutoff;
+            float4 _OutlineUvRect;
+
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
 
             Varyings VertMask(Attributes input)
             {
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                o.uv = _OutlineUvRect.xy + input.uv * _OutlineUvRect.zw;
                 return o;
             }
 
             half4 FragMask(Varyings input) : SV_Target
             {
+                if (_OutlineAlphaClip > 0.5)
+                {
+                    half a = SAMPLE_TEXTURE2D(_OutlineBaseMap, sampler_OutlineBaseMap, input.uv).a;
+                    clip(a - _OutlineCutoff);
+                }
                 float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 float sceneDepth = SampleSceneDepth(screenUV);
                 float sceneEye = LinearEyeDepth(sceneDepth, _ZBufferParams);

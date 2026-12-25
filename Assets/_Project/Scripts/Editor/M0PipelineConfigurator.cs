@@ -16,6 +16,47 @@ namespace Xianxia.Editor
         {
             ConfigureRenderPipelineAsset();
             ConfigureRendererAndFeatures();
+            EnsureAlwaysIncludedShaders(
+                "Hidden/Xianxia/URP/VolumetricFog",
+                "Hidden/Xianxia/URP/InteractOutline",
+                "Xianxia/URP/PixelFoliageLit");
+        }
+
+        private static void EnsureAlwaysIncludedShaders(params string[] shaderNames)
+        {
+            var graphicsSettings = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>("ProjectSettings/GraphicsSettings.asset");
+            if (graphicsSettings == null) return;
+            var so = new SerializedObject(graphicsSettings);
+            var prop = so.FindProperty("m_AlwaysIncludedShaders");
+            if (prop == null || !prop.isArray) return;
+
+            bool changed = false;
+            foreach (string shaderName in shaderNames)
+            {
+                Shader s = Shader.Find(shaderName);
+                if (s == null) continue;
+                bool exists = false;
+                for (int i = 0; i < prop.arraySize; i++)
+                {
+                    if (prop.GetArrayElementAtIndex(i).objectReferenceValue == s)
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists)
+                {
+                    int idx = prop.arraySize;
+                    prop.arraySize = idx + 1;
+                    prop.GetArrayElementAtIndex(idx).objectReferenceValue = s;
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssets();
+            }
         }
 
         private static void ConfigureRenderPipelineAsset()
@@ -24,17 +65,17 @@ namespace Xianxia.Editor
             if (urp == null) return;
 
             urp.supportsHDR = true;
-            urp.msaaSampleCount = 4;
+            urp.msaaSampleCount = 2;
             urp.shadowDistance = 75f;
             urp.supportsCameraDepthTexture = true;
             urp.supportsCameraOpaqueTexture = false;
             urp.useSRPBatcher = true;
 
             var so = new SerializedObject(urp);
-            SetInt(so, "m_HDRColorBufferPrecision", 1);
+            SetInt(so, "m_HDRColorBufferPrecision", 0);
             SetInt(so, "m_ColorGradingMode", 1);
             SetInt(so, "m_MainLightShadowmapResolution", 4096);
-            SetInt(so, "m_AdditionalLightsShadowmapResolution", 4096);
+            SetInt(so, "m_AdditionalLightsShadowmapResolution", 2048);
             SetInt(so, "m_SoftShadowQuality", 3);
             SetInt(so, "m_ReflectionProbeBlending", 1);
             SetInt(so, "m_ReflectionProbeBoxProjection", 1);

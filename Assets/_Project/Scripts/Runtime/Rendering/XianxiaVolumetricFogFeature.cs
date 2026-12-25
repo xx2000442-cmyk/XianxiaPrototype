@@ -38,7 +38,7 @@ namespace Xianxia.Runtime
 
             m_Pass = new VolumetricFogPass
             {
-                renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing
+                renderPassEvent = RenderPassEvent.AfterRenderingOpaques
             };
             m_Pass.ConfigureInput(ScriptableRenderPassInput.Depth);
         }

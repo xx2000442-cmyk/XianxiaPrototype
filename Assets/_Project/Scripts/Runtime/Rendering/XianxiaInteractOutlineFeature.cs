@@ -75,6 +75,14 @@ namespace Xianxia.Runtime
             private static readonly int OutlineMaskTexId = Shader.PropertyToID("_OutlineMaskTex");
             private static readonly int OutlineTexelSizeId = Shader.PropertyToID("_OutlineTexelSize");
             private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
+            private static readonly int OutlineBaseMapId = Shader.PropertyToID("_OutlineBaseMap");
+            private static readonly int OutlineAlphaClipId = Shader.PropertyToID("_OutlineAlphaClip");
+            private static readonly int OutlineCutoffId = Shader.PropertyToID("_OutlineCutoff");
+            private static readonly int OutlineUvRectId = Shader.PropertyToID("_OutlineUvRect");
+            private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+            private static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+            private static readonly int AlphaClipId = Shader.PropertyToID("_AlphaClip");
+            private static readonly int SpriteUvRectId = Shader.PropertyToID("_SpriteUvRect");
 
             private readonly MaterialPropertyBlock _mpbComposite = new MaterialPropertyBlock();
             private Material _material;
@@ -89,6 +97,7 @@ namespace Xianxia.Runtime
             private sealed class MaskPassData
             {
                 public Material material;
+                public TextureHandle maskTex;
             }
 
             private sealed class CompositePassData
@@ -116,22 +125,54 @@ namespace Xianxia.Runtime
                 TextureHandle maskTex = renderGraph.CreateTexture(maskDesc);
                 Vector4 texelSize = new Vector4(1f / Mathf.Max(1, maskDesc.width), 1f / Mathf.Max(1, maskDesc.height), maskDesc.width, maskDesc.height);
 
-                using (var builder = renderGraph.AddRasterRenderPass<MaskPassData>("Interact Outline Mask", out var pd, profilingSampler))
+                using (var builder = renderGraph.AddUnsafePass<MaskPassData>("Interact Outline Mask", out var pd, profilingSampler))
                 {
                     pd.material = _material;
+                    pd.maskTex = maskTex;
+                    builder.AllowGlobalStateModification(true);
                     if (resourceData.cameraDepthTexture.IsValid())
                         builder.UseTexture(resourceData.cameraDepthTexture, AccessFlags.Read);
-                    builder.SetRenderAttachment(maskTex, 0, AccessFlags.Write);
-                    builder.SetRenderFunc(static (MaskPassData data, RasterGraphContext ctx) =>
+                    builder.UseTexture(maskTex, AccessFlags.Write);
+                    builder.SetRenderFunc(static (MaskPassData data, UnsafeGraphContext ctx) =>
                     {
-                        ctx.cmd.ClearRenderTarget(false, true, Color.clear);
+                        var cmd = CommandBufferHelpers.GetNativeCommandBuffer(ctx.cmd);
+                        cmd.SetRenderTarget(data.maskTex);
+                        cmd.ClearRenderTarget(false, true, Color.clear);
                         var list = InteractableHighlightRegistry.Targets;
                         for (int i = 0; i < list.Count; i++)
                         {
                             var r = list[i];
-                            if (r != null && r.enabled && r.gameObject.activeInHierarchy)
-                                ctx.cmd.DrawRenderer(r, data.material, 0, 0);
+                            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy)
+                                continue;
+
+                            Material srcMat = r.sharedMaterial;
+                            bool useAlphaClip = false;
+                            Texture baseTex = Texture2D.whiteTexture;
+                            float cutoff = 0.5f;
+                            Vector4 uvRect = new Vector4(0f, 0f, 1f, 1f);
+
+                            if (srcMat != null && srcMat.HasProperty(BaseMapId))
+                            {
+                                bool matClips = srcMat.IsKeywordEnabled("_ALPHATEST_ON")
+                                    || (srcMat.HasProperty(AlphaClipId) && srcMat.GetFloat(AlphaClipId) > 0.5f)
+                                    || srcMat.renderQueue == (int)RenderQueue.AlphaTest;
+                                Texture t = srcMat.GetTexture(BaseMapId);
+                                if (matClips && t != null)
+                                {
+                                    useAlphaClip = true;
+                                    baseTex = t;
+                                    if (srcMat.HasProperty(CutoffId)) cutoff = srcMat.GetFloat(CutoffId);
+                                    if (srcMat.HasProperty(SpriteUvRectId)) uvRect = srcMat.GetVector(SpriteUvRectId);
+                                }
+                            }
+
+                            cmd.SetGlobalTexture(OutlineBaseMapId, baseTex);
+                            cmd.SetGlobalFloat(OutlineAlphaClipId, useAlphaClip ? 1f : 0f);
+                            cmd.SetGlobalFloat(OutlineCutoffId, cutoff);
+                            cmd.SetGlobalVector(OutlineUvRectId, uvRect);
+                            cmd.DrawRenderer(r, data.material, 0, 0);
                         }
+                        cmd.SetGlobalFloat(OutlineAlphaClipId, 0f);
                     });
                 }
 

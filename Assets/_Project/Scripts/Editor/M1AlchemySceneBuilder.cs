@@ -15,28 +15,28 @@ namespace Xianxia.Editor
 
             var specs = new (string id, string name, Color col, float x, float z)[]
             {
-                // Courtyard & Spirit Pond (easy first brew within seconds!)
-                ("qingmu_lotus", "青木莲", new Color(0.36f, 0.84f, 0.44f), -5.6f, -4.6f),
-                ("qingmu_lotus", "青木莲", new Color(0.36f, 0.84f, 0.44f),  5.8f,  4.8f),
-                ("qingmu_lotus", "青木莲", new Color(0.36f, 0.84f, 0.44f), -13.5f, 10.5f),
-                ("ninglu_grass", "凝露草", new Color(0.34f, 0.78f, 0.94f), -4.6f,  2.8f),
-                ("ninglu_grass", "凝露草", new Color(0.34f, 0.78f, 0.94f), -5.2f, -1.6f),
-                ("ninglu_grass", "凝露草", new Color(0.34f, 0.78f, 0.94f),  5.5f, -5.2f),
-                // East Trestle & Lookout Pavilion
-                ("chiyang_ganoderma", "赤阳芝", new Color(0.96f, 0.45f, 0.22f), 14.5f,  2.8f),
-                ("chiyang_ganoderma", "赤阳芝", new Color(0.96f, 0.45f, 0.22f), 22.8f,  6.5f),
-                ("chiyang_ganoderma", "赤阳芝", new Color(0.96f, 0.45f, 0.22f), 29.0f, 13.8f),
-                // SW Stone Steps & Cloud-Sea Cliff Deck
-                ("xuanyan_ginseng", "玄岩参", new Color(0.86f, 0.68f, 0.34f), -4.2f, -16.8f),
-                ("xuanyan_ginseng", "玄岩参", new Color(0.86f, 0.68f, 0.34f), -12.8f, -31.5f),
-                ("xuanyan_ginseng", "玄岩参", new Color(0.86f, 0.68f, 0.34f), -17.5f, -43.0f)
+                // Expanded courtyard & Spirit Pond (cleanly outside 14x9.6 pavilion!)
+                ("qingmu_lotus", "青木莲", new Color(0.36f, 0.84f, 0.44f), -9.5f, -5.5f),
+                ("qingmu_lotus", "青木莲", new Color(0.36f, 0.84f, 0.44f),  9.8f,  5.2f),
+                ("qingmu_lotus", "青木莲", new Color(0.36f, 0.84f, 0.44f), -11.5f, 8.5f),
+                ("ninglu_grass", "凝露草", new Color(0.34f, 0.78f, 0.94f), -8.8f,  4.5f),
+                ("ninglu_grass", "凝露草", new Color(0.34f, 0.78f, 0.94f), -9.2f, -1.8f),
+                ("ninglu_grass", "凝露草", new Color(0.34f, 0.78f, 0.94f),  9.5f, -6.5f),
+                // East Trestle & Meadow Pavilion
+                ("chiyang_ganoderma", "赤阳芝", new Color(0.96f, 0.45f, 0.22f), 19.5f,  2.8f),
+                ("chiyang_ganoderma", "赤阳芝", new Color(0.96f, 0.45f, 0.22f), 26.8f,  5.8f),
+                ("chiyang_ganoderma", "赤阳芝", new Color(0.96f, 0.45f, 0.22f), 34.0f, 11.8f),
+                // SW Meadow Trail & Deck
+                ("xuanyan_ginseng", "玄岩参", new Color(0.86f, 0.68f, 0.34f), -4.8f, -19.5f),
+                ("xuanyan_ginseng", "玄岩参", new Color(0.86f, 0.68f, 0.34f), -10.8f, -31.5f),
+                ("xuanyan_ginseng", "玄岩参", new Color(0.86f, 0.68f, 0.34f), -16.5f, -39.0f)
             };
 
             Shader cutShader = Shader.Find("Xianxia/URP/SharpBilinearCutawayLit");
             for (int i = 0; i < specs.Length; i++)
             {
                 var s = specs[i];
-                bool inYard = Mathf.Abs(s.x) <= 8.8f && Mathf.Abs(s.z) <= 8.8f;
+                bool inYard = Mathf.Abs(s.x) <= 14.8f && Mathf.Abs(s.z) <= 11.8f;
                 float y = inYard ? 0f : M0TerrainBuilder.SampleWorldHeight(terrain, s.x, s.z);
                 BuildHerbNode(herbGroup, $"Herb_{s.id}_{i}", s.id, s.name, s.col, new Vector3(s.x, y, s.z), cutShader, stoneMat);
             }

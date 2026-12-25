@@ -285,13 +285,31 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
 
                 if (_PixelSpecularSteps > 0.5 && _PixelSpecularStrength > 0.001)
                 {
+                    half grain = saturate(dot(tex.rgb, half3(0.3, 0.59, 0.11)) * 1.9);
+                    half specPow = max(_PixelSpecularPower, 4.0);
+                    half3 pixelSpecAccum = half3(0.0, 0.0, 0.0);
+
                     Light mainLight = GetMainLight(inputData.shadowCoord, true, false);
                     half3 halfVec = normalize(mainLight.direction + inputData.viewDirectionWS);
                     half ndoth = saturate(dot(inputData.normalWS, halfVec));
-                    half grain = saturate(dot(tex.rgb, half3(0.3, 0.59, 0.11)) * 1.9);
-                    half specRaw = pow(ndoth, max(_PixelSpecularPower, 4.0)) * grain * mainLight.shadowAttenuation;
+                    half specRaw = pow(ndoth, specPow) * grain * mainLight.shadowAttenuation;
                     half specStepped = floor(specRaw * _PixelSpecularSteps + 0.35) / _PixelSpecularSteps;
-                    color.rgb += mainLight.color * specStepped * _PixelSpecularStrength * (1.0 - extMask);
+                    pixelSpecAccum += mainLight.color * specStepped;
+
+                    #if defined(_ADDITIONAL_LIGHTS)
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light addLight = GetAdditionalLight(lightIndex, inputData.positionWS, inputData.shadowMask);
+                        half3 addHalf = normalize(addLight.direction + inputData.viewDirectionWS);
+                        half addNdoth = saturate(dot(inputData.normalWS, addHalf));
+                        half addRaw = pow(addNdoth, specPow * 0.75) * grain
+                                    * saturate(addLight.distanceAttenuation * addLight.shadowAttenuation);
+                        half addStepped = floor(addRaw * _PixelSpecularSteps + 0.25) / _PixelSpecularSteps;
+                        pixelSpecAccum += addLight.color * addStepped * 0.65;
+                    LIGHT_LOOP_END
+                    #endif
+
+                    color.rgb += pixelSpecAccum * _PixelSpecularStrength * (1.0 - extMask);
                 }
 
                 // Soft daylight exterior dimming so sunlit yard & bamboo stay bright and fresh indoors.

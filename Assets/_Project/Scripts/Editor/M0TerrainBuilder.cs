@@ -101,64 +101,36 @@ namespace Xianxia.Editor
 
         private static float EvaluateWorldHeight(float x, float z)
         {
-            float fbm =
-                (Mathf.PerlinNoise(x * 0.014f + 3.1f, z * 0.014f + 5.7f) - 0.5f) * 7.0f +
-                (Mathf.PerlinNoise(x * 0.032f + 17.4f, z * 0.032f + 9.2f) - 0.5f) * 2.8f +
-                (Mathf.PerlinNoise(x * 0.072f + 41.0f, z * 0.072f + 23.6f) - 0.5f) * 0.9f;
+            // Calm, spacious flat highland meadow with gentle distant foothills (no steep cliffs near yard).
+            float gentleRoll =
+                (Mathf.PerlinNoise(x * 0.011f + 3.1f, z * 0.011f + 5.7f) - 0.5f) * 3.4f +
+                (Mathf.PerlinNoise(x * 0.026f + 17.4f, z * 0.026f + 9.2f) - 0.5f) * 1.1f;
 
-            float r1 = Mathf.Pow(1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * 0.018f + 11.3f, z * 0.018f + 7.1f) - 1f), 1.6f);
-            float r2 = Mathf.Pow(1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * 0.039f + 29.5f, z * 0.039f + 14.8f) - 1f), 1.5f);
-            float ridgeMod = 0.65f + 0.42f * r1 + 0.18f * r2;
+            float radial = Mathf.Sqrt(x * x + z * z);
+            float outerRise = SmoothStep(58f, 118f, radial) * 9.5f;
+            float northBack = SmoothStep(48f, 110f, z) * 8.0f;
+            float h = gentleRoll + outerRise * 0.55f + northBack;
 
-            float peaks = 0f;
-            peaks = Mathf.Max(peaks, EvaluatePeak(x, z, 4f, 78f, 46f, 40f));
-            peaks = Mathf.Max(peaks, EvaluatePeak(x, z, -52f, 62f, 42f, 36f));
-            peaks = Mathf.Max(peaks, EvaluatePeak(x, z, 62f, 58f, 44f, 38f));
-            peaks = Mathf.Max(peaks, EvaluatePeak(x, z, 82f, -8f, 40f, 26f));
-            peaks = Mathf.Max(peaks, EvaluatePeak(x, z, -78f, 8f, 36f, 24f));
-
-            float h = fbm + peaks * ridgeMod;
-
-            // Deep misty gorge to the south and southwest.
-            float southDrop = SmoothStep(-26f, -78f, z) * 26f;
-            float chasmEnv = Mathf.Exp(-((x + 55f) * (x + 55f) + (z + 52f) * (z + 52f)) / (2f * 32f * 32f));
-            h -= southDrop + chasmEnv * 18f;
-
-            // Walkable east lookout bluff.
-            float bluffEnv = Mathf.Exp(-((x - 28f) * (x - 28f) + (z - 8f) * (z - 8f)) / (2f * 13f * 13f));
-            h = Mathf.Lerp(h, 7.5f, bluffEnv * 0.85f);
-
-            // Blend walkable winding trails smoothly over terrain.
             float trailW = TrailMask(x, z, out float trailY);
             if (trailW > 0f)
                 h = Mathf.Lerp(h, trailY, trailW);
 
-            // Lock the 18x18 courtyard plateau slightly below y=0 to avoid Z-fighting.
-            float boxDist = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z));
-            if (boxDist <= 8.8f) return -0.06f;
-            if (boxDist <= 9.2f) return Mathf.Lerp(-0.06f, 0f, SmoothStep(8.8f, 9.2f, boxDist));
-            if (boxDist < 18.0f) return Mathf.Lerp(0f, h, SmoothStep(9.2f, 18.0f, boxDist));
+            // Lock the expanded 30x24 courtyard plateau slightly below y=0 to avoid Z-fighting.
+            float padDist = Mathf.Max(Mathf.Abs(x) - 15.2f, Mathf.Abs(z) - 12.2f);
+            if (padDist <= 0f) return -0.06f;
+            if (padDist <= 0.6f) return Mathf.Lerp(-0.06f, 0f, SmoothStep(0f, 0.6f, padDist));
+            if (padDist < 14.0f) return Mathf.Lerp(0f, h, SmoothStep(0.6f, 14.0f, padDist));
             return h;
-        }
-
-        private static float EvaluatePeak(float x, float z, float cx, float cz, float radius, float height)
-        {
-            float dx = x - cx;
-            float dz = z - cz;
-            float d2 = (dx * dx + dz * dz) / (radius * radius);
-            if (d2 >= 2.8f) return 0f;
-            return height * Mathf.Exp(-d2 * 1.45f);
         }
 
         private static float TrailMask(float x, float z, out float targetY)
         {
             float best = 0f;
             targetY = 0f;
-            EvalTrailSeg(x, z, new Vector3(0f, 0f, -9.5f), new Vector3(-6f, -2.2f, -24f), 3.2f, 6.8f, ref best, ref targetY);
-            EvalTrailSeg(x, z, new Vector3(-6f, -2.2f, -24f), new Vector3(-20f, -4.6f, -40f), 3.2f, 6.8f, ref best, ref targetY);
-            EvalTrailSeg(x, z, new Vector3(-20f, -4.6f, -40f), new Vector3(-12f, -6.5f, -56f), 3.2f, 6.8f, ref best, ref targetY);
-            EvalTrailSeg(x, z, new Vector3(9.5f, 0f, -1.5f), new Vector3(20f, 3.6f, 2f), 3.0f, 6.5f, ref best, ref targetY);
-            EvalTrailSeg(x, z, new Vector3(20f, 3.6f, 2f), new Vector3(30f, 7.5f, 10f), 3.0f, 6.5f, ref best, ref targetY);
+            EvalTrailSeg(x, z, new Vector3(0f, 0f, -12.5f), new Vector3(-6f, -0.3f, -28f), 3.4f, 7.2f, ref best, ref targetY);
+            EvalTrailSeg(x, z, new Vector3(-6f, -0.3f, -28f), new Vector3(-16f, -0.6f, -44f), 3.4f, 7.2f, ref best, ref targetY);
+            EvalTrailSeg(x, z, new Vector3(15.5f, 0f, -1.5f), new Vector3(26f, 0.6f, 2f), 3.2f, 6.8f, ref best, ref targetY);
+            EvalTrailSeg(x, z, new Vector3(26f, 0.6f, 2f), new Vector3(36f, 1.2f, 8f), 3.2f, 6.8f, ref best, ref targetY);
             return best;
         }
 
@@ -195,8 +167,8 @@ namespace Xianxia.Editor
                     float y = data.GetInterpolatedHeight(u, v) + OriginY;
                     float steep = data.GetSteepness(u, v);
 
-                    float boxDist = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z));
-                    float yardCollar = 1f - SmoothStep(9.8f, 12.2f, boxDist);
+                    float pad = Mathf.Max(Mathf.Abs(x) - 15.5f, Mathf.Abs(z) - 12.5f);
+                    float yardCollar = 1f - SmoothStep(0f, 3.0f, pad);
                     float trailW = TrailMask(x, z, out _);
                     float wPath = Mathf.Max(yardCollar, trailW * (1f - SmoothStep(20f, 30f, steep)));
                     float wCliff = SmoothStep(22f, 36f, steep);

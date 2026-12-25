@@ -246,6 +246,62 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
             }
             ENDHLSL
         }
+        Pass
+        {
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+            ColorMask RG
+            Cull Off
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex MVVert
+            #pragma fragment MVFrag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS  : POSITION;
+                float2 uv          : TEXCOORD0;
+                float3 positionOld : TEXCOORD4;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS                 : SV_POSITION;
+                float4 positionCSNoJitter         : TEXCOORD0;
+                float4 previousPositionCSNoJitter : TEXCOORD1;
+                float2 uv                         : TEXCOORD2;
+            };
+
+            Varyings MVVert(Attributes input)
+            {
+                Varyings o = (Varyings)0;
+                float3 posWS;
+                float3 nrmWS;
+                ComputeBillboardVertex(input.positionOS.xyz, posWS, nrmWS);
+
+                float3 currPivotWS = mul(UNITY_MATRIX_M, float4(0.0, 0.0, 0.0, 1.0)).xyz;
+                float3 prevPivotWS = mul(UNITY_PREV_MATRIX_M, float4(0.0, 0.0, 0.0, 1.0)).xyz;
+                float3 billboardOffsetWS = posWS - currPivotWS;
+                float3 prevPosWS = prevPivotWS + billboardOffsetWS;
+
+                o.positionCS = TransformWorldToHClip(posWS);
+                o.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(posWS, 1.0));
+                o.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, float4(prevPosWS, 1.0));
+                o.uv = _SpriteUvRect.xy + input.uv * _SpriteUvRect.zw;
+                return o;
+            }
+
+            float4 MVFrag(Varyings input) : SV_Target
+            {
+                half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a;
+                clip(a - _Cutoff);
+                return float4(CalcNdcMotionVectorFromCsPositions(input.positionCSNoJitter, input.previousPositionCSNoJitter), 0.0, 0.0);
+            }
+            ENDHLSL
+        }
     }
     FallBack "Hidden/Universal Render Pipeline/FallbackError"
 }

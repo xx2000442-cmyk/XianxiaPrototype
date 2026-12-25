@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Xianxia.Runtime
 {
@@ -52,10 +53,20 @@ namespace Xianxia.Runtime
         public Vector2 upperLanternRange = new Vector2(0.5f, 3.4f);
         public Vector2 furnaceIntensityRange = new Vector2(2.6f, 5.2f);
 
+        [Header("Dynamic Shadow Distance (Indoor / Outdoor / Flight)")]
+        public bool adjustShadowDistance = true;
+        public float indoorShadowDistance = 35f;
+        public float outdoorShadowDistance = 75f;
+        public float flightShadowDistance = 160f;
+        public float flightAltitudeStart = 12f;
+        public float flightAltitudeFull = 45f;
+
         private Material _originalSkybox;
         private Material _runtimeSkybox;
         private LightingMood _activeMood;
         private float _lastIndoorWeight;
+        private float _lastFlightWeight;
+        private float _savedShadowDistance = -1f;
         private bool _moodInitialized;
 
         private static LightingMood GetMood(TimeOfDayPreset preset)
@@ -121,6 +132,8 @@ namespace Xianxia.Runtime
 
         private void OnDestroy()
         {
+            if (_savedShadowDistance > 0f && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+                urp.shadowDistance = _savedShadowDistance;
             if (_runtimeSkybox != null)
             {
                 if (_originalSkybox != null) RenderSettings.skybox = _originalSkybox;
@@ -140,9 +153,11 @@ namespace Xianxia.Runtime
             ApplyCurrentLighting();
         }
 
-        public void ApplyBlend(float indoorWeight)
+        public void ApplyBlend(float indoorWeight, float flightWeight = -1f)
         {
             _lastIndoorWeight = Mathf.Clamp01(indoorWeight);
+            if (flightWeight >= 0f)
+                _lastFlightWeight = Mathf.Clamp01(flightWeight);
             if (!_moodInitialized) { _activeMood = GetMood(currentTimeOfDay); _moodInitialized = true; }
             ApplyCurrentLighting();
         }
@@ -198,6 +213,18 @@ namespace Xianxia.Runtime
             if (exteriorScenicLights != null)
                 for (int i = 0; i < exteriorScenicLights.Length; i++)
                     if (exteriorScenicLights[i] != null) exteriorScenicLights[i].intensity = _activeMood.scenicLantern;
+
+            if (Application.isPlaying && adjustShadowDistance && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                if (_savedShadowDistance < 0f) _savedShadowDistance = urp.shadowDistance;
+                float flightW = _lastFlightWeight;
+                if (flightW <= 0.001f && w < 0.1f && Camera.main != null)
+                    flightW = Mathf.InverseLerp(flightAltitudeStart, flightAltitudeFull, Camera.main.transform.position.y);
+
+                float targetDist = Mathf.Lerp(outdoorShadowDistance, indoorShadowDistance, w);
+                targetDist = Mathf.Lerp(targetDist, flightShadowDistance, flightW * (1f - w));
+                urp.shadowDistance = Mathf.Lerp(urp.shadowDistance, targetDist, 1f - Mathf.Exp(-6f * Time.deltaTime));
+            }
         }
 
         private static LightingMood LerpMood(LightingMood a, LightingMood b, float t) => new LightingMood

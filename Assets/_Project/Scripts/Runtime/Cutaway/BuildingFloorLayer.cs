@@ -34,7 +34,7 @@ namespace Xianxia.Runtime
         public Renderer[] roofRenderers = new Renderer[0];
         public FloorLevelData[] floors = new FloorLevelData[0];
 
-        public CutawayStyle cutawayStyle = CutawayStyle.CircularAperture;
+        public CutawayStyle cutawayStyle = CutawayStyle.FullDiorama;
         [Range(0f, 0.8f)]
         public float wallCullDotThreshold = 0.18f;
         public bool fixedSouthCutaway = true;

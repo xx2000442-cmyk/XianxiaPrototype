@@ -368,10 +368,10 @@ namespace Xianxia.Editor
             Terrain terrain = M0TerrainBuilder.BuildTerrain(parent);
 
             GameObject yard = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            yard.name = "CliffTerrace_18x18";
+            yard.name = "CliffTerrace_30x24";
             yard.transform.SetParent(parent, false);
             yard.transform.position = new Vector3(0f, -0.35f, 0f);
-            yard.transform.localScale = new Vector3(18f, 0.7f, 18f);
+            yard.transform.localScale = new Vector3(30f, 0.7f, 24f);
             yard.GetComponent<Renderer>().sharedMaterial = stone;
             return terrain;
         }
@@ -381,17 +381,17 @@ namespace Xianxia.Editor
             Transform grp = new GameObject("BambooClusters").transform;
             grp.SetParent(parent, false);
             Vector2[] spots = {
-                new Vector2(-7.5f, -5.5f), new Vector2(-8.2f, -2.5f), new Vector2(7.2f, -5.8f),
-                new Vector2(8.2f, -2.2f), new Vector2(-6.2f, 7.2f), new Vector2(6.8f, 7.0f),
-                new Vector2(-3.6f, -8.2f), new Vector2(3.4f, -8.2f),
-                new Vector2(-12f, -16f), new Vector2(-15f, -30f), new Vector2(13f, -8f),
-                new Vector2(18f, 6f), new Vector2(25f, 13f), new Vector2(-14f, 12f),
-                new Vector2(14f, 12f), new Vector2(-22f, -4f), new Vector2(22f, -12f),
-                new Vector2(-8f, 16f), new Vector2(8f, 18f), new Vector2(-24f, -36f)
+                new Vector2(-12.5f, -8.5f), new Vector2(-13.4f, -4.5f), new Vector2(12.2f, -8.2f),
+                new Vector2(13.2f, -4.2f), new Vector2(-10.5f, 9.6f), new Vector2(10.8f, 9.4f),
+                new Vector2(-5.2f, -10.8f), new Vector2(5.2f, -10.8f),
+                new Vector2(-18f, -16f), new Vector2(-21f, -30f), new Vector2(18f, -9f),
+                new Vector2(24f, 6f), new Vector2(31f, 13f), new Vector2(-19f, 12f),
+                new Vector2(19f, 12f), new Vector2(-26f, -4f), new Vector2(27f, -12f),
+                new Vector2(-10f, 18f), new Vector2(10f, 19f), new Vector2(-26f, -36f)
             };
             for (int i = 0; i < spots.Length; i++)
             {
-                bool insideYard = Mathf.Abs(spots[i].x) <= 8.8f && Mathf.Abs(spots[i].y) <= 8.8f;
+                bool insideYard = Mathf.Abs(spots[i].x) <= 14.8f && Mathf.Abs(spots[i].y) <= 11.8f;
                 float groundY = insideYard ? 0f : M0TerrainBuilder.SampleWorldHeight(terrain, spots[i].x, spots[i].y);
                 Vector3 basePos = new Vector3(spots[i].x, groundY, spots[i].y);
                 float lean = (i % 2 == 0 ? 1f : -1f) * 3.5f;
@@ -450,28 +450,28 @@ namespace Xianxia.Editor
         {
             GameObject rootGo = new GameObject("AlchemyPavilion");
             rootGo.transform.SetParent(parent, false);
-            rootGo.transform.position = new Vector3(0f, 0f, 1.0f);
+            rootGo.transform.position = new Vector3(0f, 0f, 1.2f);
             BuildingFloorLayer layer = rootGo.AddComponent<BuildingFloorLayer>();
 
-            Renderer floorRen = MakeBox("InteriorWoodFloor", rootGo.transform, new Vector3(0, 0.04f, 0), new Vector3(8f, 0.08f, 7f), mats.wood).GetComponent<Renderer>();
+            Renderer floorRen = MakeBox("InteriorWoodFloor", rootGo.transform, new Vector3(0, 0.04f, 0), new Vector3(14f, 0.08f, 9.6f), mats.wood).GetComponent<Renderer>();
 
             Renderer[] bases = new[]
             {
-                MakeBox("NorthBase", rootGo.transform, new Vector3(0, 0.25f, 3.35f), new Vector3(8f, 0.5f, 0.3f), mats.wallCap).GetComponent<Renderer>(),
-                MakeBox("EastBase", rootGo.transform, new Vector3(3.85f, 0.25f, 0), new Vector3(0.3f, 0.5f, 6.4f), mats.wallCap).GetComponent<Renderer>(),
-                MakeBox("WestBase", rootGo.transform, new Vector3(-3.85f, 0.25f, 0), new Vector3(0.3f, 0.5f, 6.4f), mats.wallCap).GetComponent<Renderer>(),
-                MakeBox("SouthBase_L", rootGo.transform, new Vector3(-2.45f, 0.25f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), mats.wallCap).GetComponent<Renderer>(),
-                MakeBox("SouthBase_R", rootGo.transform, new Vector3(2.45f, 0.25f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), mats.wallCap).GetComponent<Renderer>()
+                MakeBox("NorthBase", rootGo.transform, new Vector3(0, 0.25f, 4.65f), new Vector3(14f, 0.5f, 0.3f), mats.wallCap).GetComponent<Renderer>(),
+                MakeBox("EastBase", rootGo.transform, new Vector3(6.85f, 0.25f, 0), new Vector3(0.3f, 0.5f, 9.0f), mats.wallCap).GetComponent<Renderer>(),
+                MakeBox("WestBase", rootGo.transform, new Vector3(-6.85f, 0.25f, 0), new Vector3(0.3f, 0.5f, 9.0f), mats.wallCap).GetComponent<Renderer>(),
+                MakeBox("SouthBase_L", rootGo.transform, new Vector3(-4.10f, 0.25f, -4.65f), new Vector3(5.8f, 0.5f, 0.3f), mats.wallCap).GetComponent<Renderer>(),
+                MakeBox("SouthBase_R", rootGo.transform, new Vector3(4.10f, 0.25f, -4.65f), new Vector3(5.8f, 0.5f, 0.3f), mats.wallCap).GetComponent<Renderer>()
             };
 
-            Renderer[] northU = BuildWindowedUpperWall("NorthUpper", rootGo.transform, new Vector3(0, 0, 3.35f), true, 8.0f, 3.2f, mats.wallPlaster, mats.wallCap);
-            Renderer[] eastU = BuildWindowedUpperWall("EastUpper", rootGo.transform, new Vector3(3.85f, 0, 0), false, 6.4f, 2.8f, mats.wallPlaster, mats.wallCap);
-            Renderer[] westU = BuildWindowedUpperWall("WestUpper", rootGo.transform, new Vector3(-3.85f, 0, 0), false, 6.4f, 2.8f, mats.wallPlaster, mats.wallCap);
+            Renderer[] northU = BuildWindowedUpperWall("NorthUpper", rootGo.transform, new Vector3(0, 0, 4.65f), true, 14.0f, 2.6f, mats.wallPlaster, mats.wallCap);
+            Renderer[] eastU = BuildWindowedUpperWall("EastUpper", rootGo.transform, new Vector3(6.85f, 0, 0), false, 9.0f, 3.6f, mats.wallPlaster, mats.wallCap);
+            Renderer[] westU = BuildWindowedUpperWall("WestUpper", rootGo.transform, new Vector3(-6.85f, 0, 0), false, 9.0f, 3.6f, mats.wallPlaster, mats.wallCap);
             Renderer[] southU = new[]
             {
-                MakeBox("SouthUpper_L", rootGo.transform, new Vector3(-2.45f, 1.9f, -3.35f), new Vector3(3.1f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>(),
-                MakeBox("SouthUpper_R", rootGo.transform, new Vector3(2.45f, 1.9f, -3.35f), new Vector3(3.1f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>(),
-                MakeBox("SouthUpper_DoorLintel", rootGo.transform, new Vector3(0, 2.85f, -3.35f), new Vector3(1.8f, 0.9f, 0.3f), mats.wallPlaster).GetComponent<Renderer>()
+                MakeBox("SouthUpper_L", rootGo.transform, new Vector3(-4.10f, 1.9f, -4.65f), new Vector3(5.8f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>(),
+                MakeBox("SouthUpper_R", rootGo.transform, new Vector3(4.10f, 1.9f, -4.65f), new Vector3(5.8f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>(),
+                MakeBox("SouthUpper_DoorLintel", rootGo.transform, new Vector3(0, 2.85f, -4.65f), new Vector3(2.4f, 0.9f, 0.3f), mats.wallPlaster).GetComponent<Renderer>()
             };
             return (rootGo.transform, layer, new[] { floorRen }, bases, northU, eastU, westU, southU);
         }
@@ -583,11 +583,11 @@ namespace Xianxia.Editor
 
             GameObject winGo = new GameObject("IndoorWindow_SpotLight");
             winGo.transform.SetParent(pavilion, false);
-            winGo.transform.localPosition = new Vector3(0f, 3.3f, 5.4f);
+            winGo.transform.localPosition = new Vector3(0f, 3.6f, 7.2f);
             winGo.transform.LookAt(pavilion.TransformPoint(new Vector3(0f, 0.1f, 0.4f)));
             Light winSpot = winGo.AddComponent<Light>();
-            winSpot.type = LightType.Spot; winSpot.innerSpotAngle = 38f; winSpot.spotAngle = 68f;
-            winSpot.range = 14f; winSpot.color = new Color(1.0f, 0.88f, 0.64f); winSpot.intensity = 2.2f; winSpot.shadows = LightShadows.Soft;
+            winSpot.type = LightType.Spot; winSpot.innerSpotAngle = 42f; winSpot.spotAngle = 74f;
+            winSpot.range = 18f; winSpot.color = new Color(1.0f, 0.88f, 0.64f); winSpot.intensity = 2.2f; winSpot.shadows = LightShadows.Soft;
             if (upperLantern != null) upperLantern.shadows = LightShadows.None;
 
             GameObject cornerGo = new GameObject("IndoorCorner_LanternLight");
@@ -599,7 +599,7 @@ namespace Xianxia.Editor
 
             GameObject doorGo = new GameObject("ExteriorDoorway_LanternLight");
             doorGo.transform.SetParent(pavilion, false);
-            doorGo.transform.localPosition = new Vector3(0f, 2.55f, -4.1f);
+            doorGo.transform.localPosition = new Vector3(0f, 2.55f, -5.45f);
             AddLanternMesh(doorGo.transform);
             Light doorway = doorGo.AddComponent<Light>();
             doorway.type = LightType.Point; doorway.color = new Color(1.0f, 0.61f, 0.25f); doorway.range = 8.5f; doorway.intensity = 4.8f;
@@ -615,7 +615,7 @@ namespace Xianxia.Editor
             Material robeMat, Material skinMat, Material hairMat, Material bronzeMat, Material trimMat, Material spiritSwordMat, Material pixelSpriteMat)
         {
             GameObject player = new GameObject("Cultivator_Player");
-            player.transform.position = new Vector3(0f, 0.05f, -5.8f);
+            player.transform.position = new Vector3(0f, 0.05f, -7.8f);
             CharacterController cc = player.AddComponent<CharacterController>();
             cc.height = 1.6f; cc.radius = 0.36f; cc.center = new Vector3(0f, 0.8f, 0f);
             cc.slopeLimit = 45f; cc.stepOffset = 0.4f;
@@ -720,6 +720,8 @@ namespace Xianxia.Editor
             CutawayShaderGlobals globals = camGo.AddComponent<CutawayShaderGlobals>();
             globals.targetCamera = cam;
             globals.playerTarget = player;
+            FoliageWindGlobals wind = camGo.AddComponent<FoliageWindGlobals>();
+            wind.primaryTarget = player;
             return (rig, globals);
         }
 
@@ -744,7 +746,7 @@ namespace Xianxia.Editor
             go.transform.localPosition = new Vector3(0f, 3.4f, 0f);
             BoxCollider col = go.AddComponent<BoxCollider>();
             col.isTrigger = true;
-            col.size = new Vector3(7.4f, 6.8f, 6.4f);
+            col.size = new Vector3(13.4f, 6.8f, 9.0f);
 
             IndoorZoneTrigger trigger = go.AddComponent<IndoorZoneTrigger>();
             trigger.floorLevel = 0;

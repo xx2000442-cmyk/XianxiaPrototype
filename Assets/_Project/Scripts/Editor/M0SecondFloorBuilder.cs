@@ -15,37 +15,37 @@ namespace Xianxia.Editor
             const float yBase = 3.35f;
             BuildEastStaircase(pavilion, woodMat, wallCapMat);
 
-            // Floor 1 slabs leave a real stairwell opening on the East side (x > 1.65, z < 2.15).
-            Renderer slabMain = Box("Floor1_Slab_Main", pavilion, new Vector3(-1.025f, yBase, 0f), new Vector3(5.35f, 0.16f, 6.4f), woodMat).GetComponent<Renderer>();
-            Renderer slabLand = Box("Floor1_Slab_Landing", pavilion, new Vector3(2.675f, yBase, 2.675f), new Vector3(2.05f, 0.16f, 1.05f), woodMat).GetComponent<Renderer>();
-            Renderer stairRail = Box("Floor1_StairRail", pavilion, new Vector3(1.62f, yBase + 0.53f, -0.45f), new Vector3(0.12f, 0.9f, 5.2f), wallCapMat).GetComponent<Renderer>();
+            // Floor 1 slabs leave a real stairwell opening on the far East side (x > 4.95, z < 2.95).
+            Renderer slabMain = Box("Floor1_Slab_Main", pavilion, new Vector3(-0.925f, yBase, 0f), new Vector3(11.55f, 0.16f, 9.0f), woodMat).GetComponent<Renderer>();
+            Renderer slabLand = Box("Floor1_Slab_Landing", pavilion, new Vector3(5.825f, yBase, 3.725f), new Vector3(1.95f, 0.16f, 1.55f), woodMat).GetComponent<Renderer>();
+            Renderer stairRail = Box("Floor1_StairRail", pavilion, new Vector3(4.90f, yBase + 0.53f, -0.45f), new Vector3(0.12f, 0.9f, 6.2f), wallCapMat).GetComponent<Renderer>();
 
             Renderer[] baseWalls = new[]
             {
-                Box("F1_NorthBase", pavilion, new Vector3(0f, yBase + 0.33f, 3.35f), new Vector3(8f, 0.5f, 0.3f), wallCapMat).GetComponent<Renderer>(),
-                Box("F1_EastBase", pavilion, new Vector3(3.85f, yBase + 0.33f, 0f), new Vector3(0.3f, 0.5f, 6.4f), wallCapMat).GetComponent<Renderer>(),
-                Box("F1_WestBase", pavilion, new Vector3(-3.85f, yBase + 0.33f, 0f), new Vector3(0.3f, 0.5f, 6.4f), wallCapMat).GetComponent<Renderer>(),
-                Box("F1_SouthBase_L", pavilion, new Vector3(-2.45f, yBase + 0.33f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), wallCapMat).GetComponent<Renderer>(),
-                Box("F1_SouthBase_R", pavilion, new Vector3(2.45f, yBase + 0.33f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), wallCapMat).GetComponent<Renderer>()
+                Box("F1_NorthBase", pavilion, new Vector3(0f, yBase + 0.33f, 4.65f), new Vector3(14f, 0.5f, 0.3f), wallCapMat).GetComponent<Renderer>(),
+                Box("F1_EastBase", pavilion, new Vector3(6.85f, yBase + 0.33f, 0f), new Vector3(0.3f, 0.5f, 9.0f), wallCapMat).GetComponent<Renderer>(),
+                Box("F1_WestBase", pavilion, new Vector3(-6.85f, yBase + 0.33f, 0f), new Vector3(0.3f, 0.5f, 9.0f), wallCapMat).GetComponent<Renderer>(),
+                Box("F1_SouthBase_L", pavilion, new Vector3(-4.10f, yBase + 0.33f, -4.65f), new Vector3(5.8f, 0.5f, 0.3f), wallCapMat).GetComponent<Renderer>(),
+                Box("F1_SouthBase_R", pavilion, new Vector3(4.10f, yBase + 0.33f, -4.65f), new Vector3(5.8f, 0.5f, 0.3f), wallCapMat).GetComponent<Renderer>()
             };
 
             Transform upperHolder = new GameObject("Floor1_UpperWalls").transform;
             upperHolder.SetParent(pavilion, false);
             upperHolder.localPosition = new Vector3(0f, yBase + 0.08f, 0f);
 
-            Renderer[] northU = BuildWindowedWall("F1_NorthUpper", upperHolder, new Vector3(0f, 0f, 3.35f), true, 8.0f, 3.2f, wallPlasterMat, wallCapMat);
-            Renderer[] eastU = BuildWindowedWall("F1_EastUpper", upperHolder, new Vector3(3.85f, 0f, 0f), false, 6.4f, 2.6f, wallPlasterMat, wallCapMat);
-            Renderer[] westU = BuildWindowedWall("F1_WestUpper", upperHolder, new Vector3(-3.85f, 0f, 0f), false, 6.4f, 2.6f, wallPlasterMat, wallCapMat);
+            Renderer[] northU = BuildWindowedWall("F1_NorthUpper", upperHolder, new Vector3(0f, 0f, 4.65f), true, 14.0f, 4.2f, wallPlasterMat, wallCapMat);
+            Renderer[] eastU = BuildWindowedWall("F1_EastUpper", upperHolder, new Vector3(6.85f, 0f, 0f), false, 9.0f, 3.4f, wallPlasterMat, wallCapMat);
+            Renderer[] westU = BuildWindowedWall("F1_WestUpper", upperHolder, new Vector3(-6.85f, 0f, 0f), false, 9.0f, 3.4f, wallPlasterMat, wallCapMat);
             Renderer[] southU = new[]
             {
-                Box("F1_SouthUpper_L", upperHolder, new Vector3(-2.75f, 1.9f, -3.35f), new Vector3(2.5f, 2.8f, 0.3f), wallPlasterMat).GetComponent<Renderer>(),
-                Box("F1_SouthUpper_R", upperHolder, new Vector3(2.75f, 1.9f, -3.35f), new Vector3(2.5f, 2.8f, 0.3f), wallPlasterMat).GetComponent<Renderer>(),
-                Box("F1_SouthUpper_Lintel", upperHolder, new Vector3(0f, 2.85f, -3.35f), new Vector3(3.0f, 0.9f, 0.3f), wallPlasterMat).GetComponent<Renderer>()
+                Box("F1_SouthUpper_L", upperHolder, new Vector3(-4.35f, 1.9f, -4.65f), new Vector3(5.3f, 2.8f, 0.3f), wallPlasterMat).GetComponent<Renderer>(),
+                Box("F1_SouthUpper_R", upperHolder, new Vector3(4.35f, 1.9f, -4.65f), new Vector3(5.3f, 2.8f, 0.3f), wallPlasterMat).GetComponent<Renderer>(),
+                Box("F1_SouthUpper_Lintel", upperHolder, new Vector3(0f, 2.85f, -4.65f), new Vector3(3.4f, 0.9f, 0.3f), wallPlasterMat).GetComponent<Renderer>()
             };
 
-            Renderer shelf = Box("Floor1_ScriptureShelf", pavilion, new Vector3(-2.55f, yBase + 1.05f, 2.55f), new Vector3(2.2f, 2.0f, 0.65f), cabinetMat).GetComponent<Renderer>();
-            Renderer desk = Box("Floor1_StudyDesk", pavilion, new Vector3(-1.35f, yBase + 0.45f, 0.1f), new Vector3(1.8f, 0.78f, 0.95f), deskMat).GetComponent<Renderer>();
-            Renderer mat = Box("Floor1_MeditationMat", pavilion, new Vector3(0.35f, yBase + 0.12f, -0.35f), new Vector3(1.3f, 0.08f, 1.3f), matCushionMat).GetComponent<Renderer>();
+            Renderer shelf = Box("Floor1_ScriptureShelf", pavilion, new Vector3(-4.65f, yBase + 1.05f, 3.85f), new Vector3(2.4f, 2.0f, 0.65f), cabinetMat).GetComponent<Renderer>();
+            Renderer desk = Box("Floor1_StudyDesk", pavilion, new Vector3(-2.15f, yBase + 0.45f, 0.2f), new Vector3(1.9f, 0.78f, 1.0f), deskMat).GetComponent<Renderer>();
+            Renderer mat = Box("Floor1_MeditationMat", pavilion, new Vector3(0.45f, yBase + 0.12f, -0.35f), new Vector3(1.4f, 0.08f, 1.4f), matCushionMat).GetComponent<Renderer>();
 
             var lanternRoot = new GameObject("Floor1_Lantern").transform;
             lanternRoot.SetParent(pavilion, false);
@@ -77,9 +77,9 @@ namespace Xianxia.Editor
             f1WinSpot.intensity = 1.5f;
             f1WinSpot.shadows = LightShadows.Soft;
 
-            Renderer roofLow = Box("Roof_Eaves", pavilion, new Vector3(0f, 6.90f, 0f), new Vector3(9.8f, 0.35f, 8.8f), roofMat).GetComponent<Renderer>();
-            Renderer roofMid = Box("Roof_Tier2", pavilion, new Vector3(0f, 7.50f, 0f), new Vector3(7.4f, 0.85f, 6.4f), roofMat).GetComponent<Renderer>();
-            Renderer roofRidge = Box("Roof_Ridge", pavilion, new Vector3(0f, 8.10f, 0f), new Vector3(5.6f, 0.4f, 0.9f), wallCapMat).GetComponent<Renderer>();
+            Renderer roofLow = Box("Roof_Eaves", pavilion, new Vector3(0f, 6.90f, 0f), new Vector3(15.8f, 0.35f, 11.4f), roofMat).GetComponent<Renderer>();
+            Renderer roofMid = Box("Roof_Tier2", pavilion, new Vector3(0f, 7.50f, 0f), new Vector3(12.4f, 0.85f, 8.8f), roofMat).GetComponent<Renderer>();
+            Renderer roofRidge = Box("Roof_Ridge", pavilion, new Vector3(0f, 8.10f, 0f), new Vector3(9.4f, 0.4f, 1.0f), wallCapMat).GetComponent<Renderer>();
 
             FloorLevelData f1 = new FloorLevelData
             {
@@ -98,10 +98,10 @@ namespace Xianxia.Editor
         {
             Transform grp = new GameObject("EastStaircase").transform;
             grp.SetParent(pavilion, false);
-            const int steps = 12;
-            const float x = 2.85f;
-            const float zStart = -2.2f;
-            const float zEnd = 2.2f;
+            const int steps = 14;
+            const float x = 5.85f;
+            const float zStart = -2.8f;
+            const float zEnd = 2.8f;
             const float yStart = 0.08f;
             const float yEnd = 3.43f;
             for (int i = 0; i < steps; i++)
@@ -120,7 +120,7 @@ namespace Xianxia.Editor
             ramp.transform.localRotation = Quaternion.Euler(-slopeDeg, 0f, 0f);
             BoxCollider bc = ramp.AddComponent<BoxCollider>();
             bc.size = new Vector3(1.35f, 0.14f, length + 0.5f);
-            Box("StairRail_East", grp, new Vector3(2.16f, (yStart + yEnd) * 0.5f + 0.45f, (zStart + zEnd) * 0.5f), new Vector3(0.08f, 0.08f, length), railMat).transform.localRotation = Quaternion.Euler(-slopeDeg, 0f, 0f);
+            Box("StairRail_East", grp, new Vector3(5.10f, (yStart + yEnd) * 0.5f + 0.45f, (zStart + zEnd) * 0.5f), new Vector3(0.08f, 0.08f, length), railMat).transform.localRotation = Quaternion.Euler(-slopeDeg, 0f, 0f);
         }
 
         private static Renderer[] BuildWindowedWall(string prefix, Transform parent, Vector3 center, bool alongX, float totalLen, float winLen, Material wallMat, Material frameMat)

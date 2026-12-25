@@ -39,10 +39,11 @@ $$d = \frac{H}{2 \cdot \tan(\text{FOV}/2)}$$
 
 ### 2.2 剖切与透视剔除分工（ShadowsOnly + Bayer Dither）
 
-1. **规则建筑结构件 → `ShadowCastingMode.ShadowsOnly`（零噪点、保光影）**：
-   - 严禁使用 `SetActive(false)` 或禁用 `Renderer`，否则太阳方向光会直射进屋毁掉冷暖对冲。
-   - 建筑墙体建模时拆分为 **踢脚矮墙 `BaseWall`（`0~0.5m`，带精致深色顶面封边）** + **上半墙 `UpperWall`（`0.5m~3.3m`）**。
-   - 主角进屋后，屋顶、上层楼板、上层家具，以及朝向相机一侧（`dot(wallOutwardNormal, -camForwardXZ) > 0.25`）的 `UpperWall` 统一切换为 **`ShadowCastingMode.ShadowsOnly`**，既让室内视野彻底干净，又保留完整屋檐与窗棂投影。
+1. **建筑遮挡层 → 默认圆形视窗剔除 `CircularAperture`（圆内见室内，圆外见建筑本身）**：
+   - 严禁使用 `SetActive(false)` 或禁用 `Renderer`，否则太阳方向光会直射进屋毁掉光影与体积神光。
+   - 建筑墙体建模时拆分为 **踢脚矮墙 `BaseWall`（`0~0.5m`）** + **上半墙 `UpperWall`（`0.5m~3.3m`）**。
+   - 默认模式下全部屋顶/楼板/外墙保持 `ShadowCastingMode.On`，仅对遮挡层（屋顶、高于玩家楼层、朝向相机上半墙）通过 `MaterialPropertyBlock` 置 `_BuildingCutMask = 1`；着色器以主角为中心做**透视投影圆形剔除**（零 UV Y 翻转与拉伸畸变），配合 2×2 Bayer 羽化切边与轻微暗色切口描边，圆内清晰看到室内与人物，圆外保留完整真实建筑外观。进出平滑开合动画，Play 模式下支持 **`[` / `]` 实时调节圆窗半径**。
+   - 同时保留旧版 `FullDiorama`（整层 `ShadowsOnly`）枚举供切换对比。
 2. **竹林、树冠、山石等不规则遮挡 → Bayer 4×4 Dither 抖动透视**：
    - 仅针对位于“相机 → 主角”视线锥体内的非规则物体启用 Bayer 抖动，网点锁定至 **2×2 物理像素块**防止高分屏发灰与严重 SSAO 噪点。
    - **铁律**：`ShadowCaster` Pass **不执行** Bayer `clip()`，保证遮挡物依然投出完整阴影。

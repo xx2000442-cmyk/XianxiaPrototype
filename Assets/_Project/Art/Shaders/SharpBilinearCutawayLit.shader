@@ -9,6 +9,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
         [HDR] _EmissionColor("Emission Color", Color) = (0,0,0,1)
         _UseSharpBilinear("Use Sharp Bilinear", Float) = 1.0
         _UseDitherCutaway("Use Dither Cutaway", Float) = 0.0
+        _BuildingCutMask("Building Circular Cutaway Mask", Float) = 0.0
         _ExteriorDimStrength("Exterior Dim Strength", Range(0.0, 1.0)) = 0.0
         _PixelSpecularSteps("Pixel Specular Steps", Float) = 0.0
         _PixelSpecularStrength("Pixel Specular Strength", Range(0.0, 2.0)) = 0.0
@@ -40,6 +41,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             half _Metallic;
             half _UseSharpBilinear;
             half _UseDitherCutaway;
+            half _BuildingCutMask;
             half _ExteriorDimStrength;
             half _PixelSpecularSteps;
             half _PixelSpecularStrength;
@@ -51,6 +53,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
         float4 _CutawayTargetPos;
         float4 _CutawayCamPos;
         float4 _CutawayParams; // x: radius, y: activeWeight, z: blockSizePx, w: softness
+        float4 _IndoorCircleParams; // x: activeWorldRadius, y: activeWeight, z: featherMeters, w: rimStrength
         float4 _WorldOriginOffset;
         float _IndoorExteriorDim;
 
@@ -79,16 +82,51 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             return kMatrix[cell.y * 4 + cell.x];
         }
 
-        void ApplyDitherCutaway(float3 positionWS, float2 screenPixelPos)
+        half ApplyDitherCutaway(float3 positionWS, float2 screenPixelPos)
         {
+            half rimFactor = 0.0;
+
+            // 1) Indoor circular peek-hole cutaway on occluding building shells (Roof, Upper Floors, Front Wall).
+            if (_BuildingCutMask > 0.5 && _IndoorCircleParams.y > 0.001 && _IndoorCircleParams.x > 0.01)
+            {
+                float3 camToTarget = _CutawayTargetPos.xyz - _CutawayCamPos.xyz;
+                float targetDist = max(length(camToTarget), 0.1);
+                float3 rayAxis = camToTarget / targetDist;
+                float3 camToFrag = positionWS - _CutawayCamPos.xyz;
+                float fragDepth = dot(camToFrag, rayAxis);
+                if (fragDepth > 0.1)
+                {
+                    float3 projOnTargetPlane = camToFrag * (targetDist / fragDepth);
+                    float perpDist = length(projOnTargetPlane - camToTarget);
+                    float radius = _IndoorCircleParams.x;
+                    float feather = max(_IndoorCircleParams.z, 0.02);
+                    if (perpDist < radius - feather)
+                    {
+                        clip(-1.0);
+                    }
+                    else if (perpDist < radius)
+                    {
+                        float vis = saturate((perpDist - (radius - feather)) / feather);
+                        float threshold = Bayer4x4(screenPixelPos, max(_CutawayParams.z, 2.0));
+                        clip(vis - threshold - 0.001);
+                        rimFactor = (1.0 - vis) * _IndoorCircleParams.w;
+                    }
+                    else if (perpDist < radius + 0.16)
+                    {
+                        rimFactor = (1.0 - saturate((perpDist - radius) / 0.16)) * _IndoorCircleParams.w;
+                    }
+                }
+            }
+
+            // 2) Outdoor foliage/bamboo sightline cone dither cutaway.
             if (_UseDitherCutaway < 0.5 || _CutawayParams.y <= 0.001)
-                return;
+                return rimFactor;
 
             float3 seg = _CutawayTargetPos.xyz - _CutawayCamPos.xyz;
             float segLenSq = max(dot(seg, seg), 1e-4);
             float t = dot(positionWS - _CutawayCamPos.xyz, seg) / segLenSq;
             if (t <= 0.05 || t >= 0.92)
-                return;
+                return rimFactor;
             float3 closest = _CutawayCamPos.xyz + seg * t;
             float dist = length(positionWS - closest);
             float radius = max(_CutawayParams.x, 0.01);
@@ -100,6 +138,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 float threshold = Bayer4x4(screenPixelPos, _CutawayParams.z);
                 clip(visibility - threshold - 0.001);
             }
+            return rimFactor;
         }
         ENDHLSL
 
@@ -176,7 +215,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             )
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
+                half cutRim = ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
 
                 float2 sampleUV = _UseSharpBilinear > 0.5
                     ? ComputeSharpBilinearUV(input.uv, _BaseMap_TexelSize)
@@ -230,6 +269,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
 
                 // Soft daylight exterior dimming so sunlit yard & bamboo stay bright and fresh indoors.
                 color.rgb *= lerp(1.0, 0.72, extMask);
+                color.rgb = lerp(color.rgb, color.rgb * half3(0.42, 0.44, 0.48), saturate(cutRim));
                 outColor = half4(color.rgb, 1.0);
                 #ifdef _WRITE_RENDERING_LAYERS
                     outRenderingLayers = EncodeMeshRenderingLayer();

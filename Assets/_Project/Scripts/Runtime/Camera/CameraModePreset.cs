@@ -46,8 +46,8 @@ namespace Xianxia.Runtime
                 case SpatialCameraMode.Indoor:
                     return new CameraModeSettings
                     {
-                        fov = 16f, pitchDegrees = 58f, minPitchDegrees = 52f, maxPitchDegrees = 64f,
-                        frustumHeight = 8.4f, minFrustumHeight = 5.5f, maxFrustumHeight = 12.0f,
+                        fov = 16f, pitchDegrees = 56f, minPitchDegrees = 50f, maxPitchDegrees = 64f,
+                        frustumHeight = 9.8f, minFrustumHeight = 5.8f, maxFrustumHeight = 14.5f,
                         nearClipPlane = 8.0f, shoulderOffsetRight = 0f,
                         yawSnapEnabled = true, allowFreeOrbit = false,
                         targetYawDegrees = 0f, positionSmoothTime = 0.16f, fovSmoothTime = 0.28f,

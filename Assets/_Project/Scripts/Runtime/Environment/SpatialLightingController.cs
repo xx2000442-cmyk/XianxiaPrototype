@@ -207,7 +207,7 @@ namespace Xianxia.Runtime
         {
             if (!Application.isPlaying) return;
             string label = currentTimeOfDay == TimeOfDayPreset.Dusk ? "黄昏" : (currentTimeOfDay == TimeOfDayPreset.Night ? "星夜" : "正午");
-            GUI.Box(new Rect(14f, 14f, 410f, 30f), $"时辰：{label}（按 T 切换） | V 第一/第三人称 | Tab 御剑 | Space/Ctrl 升降");
+            GUI.Box(new Rect(14f, 14f, 495f, 30f), $"时辰：{label}（T 切换） | V 视角 | Tab 御剑 | Space/Ctrl 升降 | [/] 圆窗大小");
         }
     }
 }

@@ -93,16 +93,18 @@ namespace Xianxia.Runtime
                 cameraRig.SetFirstPerson(_modeController.IsFirstPersonActive);
             }
 
+            bool fpActive = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
+            if (cutawayGlobals != null)
+            {
+                cutawayGlobals.cutawayEnabled = !inside && !fpActive;
+                cutawayGlobals.indoorCircleActive = inside && !fpActive;
+            }
+
             if (buildingFloorLayer != null)
             {
                 Vector3 fwdXZ = cameraRig != null ? cameraRig.CameraForwardXZ : Vector3.forward;
-                buildingFloorLayer.ApplyCutaway(inside, _modeController.CurrentFloorLevel, fwdXZ);
-            }
-
-            if (cutawayGlobals != null)
-            {
-                bool fpActive = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
-                cutawayGlobals.cutawayEnabled = !inside && !fpActive;
+                float irisWeight = cutawayGlobals != null ? cutawayGlobals.IndoorCircleWeight : 0f;
+                buildingFloorLayer.ApplyCutaway(inside, _modeController.CurrentFloorLevel, fwdXZ, irisWeight);
             }
         }
 

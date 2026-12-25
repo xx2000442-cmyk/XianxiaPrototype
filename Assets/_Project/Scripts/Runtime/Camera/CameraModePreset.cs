@@ -47,7 +47,7 @@ namespace Xianxia.Runtime
                     return new CameraModeSettings
                     {
                         fov = 16f, pitchDegrees = 56f, minPitchDegrees = 50f, maxPitchDegrees = 64f,
-                        frustumHeight = 9.8f, minFrustumHeight = 5.8f, maxFrustumHeight = 14.5f,
+                        frustumHeight = 11.2f, minFrustumHeight = 6.2f, maxFrustumHeight = 16.5f,
                         nearClipPlane = 8.0f, shoulderOffsetRight = 0f,
                         yawSnapEnabled = true, allowFreeOrbit = false,
                         targetYawDegrees = 0f, positionSmoothTime = 0.16f, fovSmoothTime = 0.28f,

@@ -25,9 +25,9 @@ namespace Xianxia.Runtime
 
         [Header("Indoor Circular Aperture")]
         public bool indoorCircleActive;
-        public float indoorCircleRadius = 2.85f;
-        public float indoorCircleFeather = 0.42f;
-        public float indoorCircleRimStrength = 0.34f;
+        public float indoorCircleRadius = 4.65f;
+        public float indoorCircleFeather = 0.55f;
+        public float indoorCircleRimStrength = 0.28f;
         public float indoorIrisSpeed = 4.5f;
 
         private float _activeWeight = 1f;
@@ -54,9 +54,9 @@ namespace Xianxia.Runtime
 
             if (Application.isPlaying && Keyboard.current != null)
             {
-                if (Keyboard.current.leftBracketKey.isPressed) indoorCircleRadius -= 2.0f * Time.deltaTime;
-                if (Keyboard.current.rightBracketKey.isPressed) indoorCircleRadius += 2.0f * Time.deltaTime;
-                indoorCircleRadius = Mathf.Clamp(indoorCircleRadius, 1.6f, 5.5f);
+                if (Keyboard.current.leftBracketKey.isPressed) indoorCircleRadius -= 3.0f * Time.deltaTime;
+                if (Keyboard.current.rightBracketKey.isPressed) indoorCircleRadius += 3.0f * Time.deltaTime;
+                indoorCircleRadius = Mathf.Clamp(indoorCircleRadius, 2.0f, 8.5f);
             }
 
             float targetWeight = cutawayEnabled ? 1f : 0f;

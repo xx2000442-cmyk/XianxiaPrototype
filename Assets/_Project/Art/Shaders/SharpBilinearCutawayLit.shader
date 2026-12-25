@@ -54,6 +54,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
         float4 _CutawayCamPos;
         float4 _CutawayParams; // x: radius, y: activeWeight, z: blockSizePx, w: softness
         float4 _IndoorCircleParams; // x: activeWorldRadius, y: activeWeight, z: featherMeters, w: rimStrength
+        float4 _IndoorCircleNoise;  // x: noiseAmpMeters, y: noiseScale, z: centerOffsetY, w: unused
         float4 _WorldOriginOffset;
         float _IndoorExteriorDim;
 
@@ -82,14 +83,34 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             return kMatrix[cell.y * 4 + cell.x];
         }
 
+        float Hash21(float2 p)
+        {
+            p = frac(p * float2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return frac(p.x * p.y);
+        }
+
+        float SmoothValueNoise(float2 p)
+        {
+            float2 i = floor(p);
+            float2 f = frac(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = Hash21(i);
+            float b = Hash21(i + float2(1.0, 0.0));
+            float c = Hash21(i + float2(0.0, 1.0));
+            float d = Hash21(i + float2(1.0, 1.0));
+            return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+        }
+
         half ApplyDitherCutaway(float3 positionWS, float2 screenPixelPos)
         {
             half rimFactor = 0.0;
 
-            // 1) Indoor circular peek-hole cutaway on occluding building shells (Roof, Upper Floors, Front Wall).
+            // 1) Indoor organic noise-warped circular peek-hole on occluding building shells.
             if (_BuildingCutMask > 0.5 && _IndoorCircleParams.y > 0.001 && _IndoorCircleParams.x > 0.01)
             {
-                float3 camToTarget = _CutawayTargetPos.xyz - _CutawayCamPos.xyz;
+                float3 circleTarget = _CutawayTargetPos.xyz + float3(0.0, _IndoorCircleNoise.z, 0.0);
+                float3 camToTarget = circleTarget - _CutawayCamPos.xyz;
                 float targetDist = max(length(camToTarget), 0.1);
                 float3 rayAxis = camToTarget / targetDist;
                 float3 camToFrag = positionWS - _CutawayCamPos.xyz;
@@ -98,7 +119,13 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 {
                     float3 projOnTargetPlane = camToFrag * (targetDist / fragDepth);
                     float perpDist = length(projOnTargetPlane - camToTarget);
-                    float radius = _IndoorCircleParams.x;
+
+                    float nScale = max(_IndoorCircleNoise.y, 0.05);
+                    float n1 = SmoothValueNoise(positionWS.xz * nScale + positionWS.y * 0.22);
+                    float n2 = SmoothValueNoise(float2(positionWS.x - positionWS.z, positionWS.y * 1.15 + positionWS.x * 0.35) * (nScale * 2.15));
+                    float noiseSigned = (n1 * 0.65 + n2 * 0.35) * 2.0 - 1.0;
+                    float radius = max(0.0, _IndoorCircleParams.x + noiseSigned * (_IndoorCircleNoise.x * _IndoorCircleParams.y));
+
                     float feather = max(_IndoorCircleParams.z, 0.02);
                     if (perpDist < radius - feather)
                     {
@@ -111,9 +138,9 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                         clip(vis - threshold - 0.001);
                         rimFactor = (1.0 - vis) * _IndoorCircleParams.w;
                     }
-                    else if (perpDist < radius + 0.16)
+                    else if (perpDist < radius + 0.18)
                     {
-                        rimFactor = (1.0 - saturate((perpDist - radius) / 0.16)) * _IndoorCircleParams.w;
+                        rimFactor = (1.0 - saturate((perpDist - radius) / 0.18)) * _IndoorCircleParams.w;
                     }
                 }
             }

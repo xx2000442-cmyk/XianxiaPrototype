@@ -13,6 +13,7 @@ namespace Xianxia.Runtime
         private static readonly int CamPosId = Shader.PropertyToID("_CutawayCamPos");
         private static readonly int ParamsId = Shader.PropertyToID("_CutawayParams");
         private static readonly int IndoorCircleParamsId = Shader.PropertyToID("_IndoorCircleParams");
+        private static readonly int IndoorCircleNoiseId = Shader.PropertyToID("_IndoorCircleNoise");
         private static readonly int OriginOffsetId = Shader.PropertyToID("_WorldOriginOffset");
 
         public Camera targetCamera;
@@ -25,9 +26,12 @@ namespace Xianxia.Runtime
 
         [Header("Indoor Circular Aperture")]
         public bool indoorCircleActive;
-        public float indoorCircleRadius = 4.65f;
-        public float indoorCircleFeather = 0.55f;
-        public float indoorCircleRimStrength = 0.28f;
+        public float indoorCircleRadius = 6.20f;
+        public float indoorCircleFeather = 0.60f;
+        public float indoorCircleRimStrength = 0.36f;
+        public float indoorCircleNoiseAmp = 1.05f;
+        public float indoorCircleNoiseScale = 0.52f;
+        public float indoorCircleOffsetY = 2.15f;
         public float indoorIrisSpeed = 4.5f;
 
         private float _activeWeight = 1f;
@@ -45,6 +49,7 @@ namespace Xianxia.Runtime
         private void OnDisable()
         {
             Shader.SetGlobalVector(IndoorCircleParamsId, Vector4.zero);
+            Shader.SetGlobalVector(IndoorCircleNoiseId, Vector4.zero);
         }
 
         private void LateUpdate()
@@ -54,9 +59,9 @@ namespace Xianxia.Runtime
 
             if (Application.isPlaying && Keyboard.current != null)
             {
-                if (Keyboard.current.leftBracketKey.isPressed) indoorCircleRadius -= 3.0f * Time.deltaTime;
-                if (Keyboard.current.rightBracketKey.isPressed) indoorCircleRadius += 3.0f * Time.deltaTime;
-                indoorCircleRadius = Mathf.Clamp(indoorCircleRadius, 2.0f, 8.5f);
+                if (Keyboard.current.leftBracketKey.isPressed) indoorCircleRadius -= 4.0f * Time.deltaTime;
+                if (Keyboard.current.rightBracketKey.isPressed) indoorCircleRadius += 4.0f * Time.deltaTime;
+                indoorCircleRadius = Mathf.Clamp(indoorCircleRadius, 2.5f, 12.0f);
             }
 
             float targetWeight = cutawayEnabled ? 1f : 0f;
@@ -75,6 +80,8 @@ namespace Xianxia.Runtime
             Shader.SetGlobalVector(IndoorCircleParamsId, new Vector4(
                 indoorCircleRadius * eased, eased,
                 Mathf.Max(0.02f, indoorCircleFeather), indoorCircleRimStrength));
+            Shader.SetGlobalVector(IndoorCircleNoiseId, new Vector4(
+                indoorCircleNoiseAmp, indoorCircleNoiseScale, indoorCircleOffsetY, 0f));
             Shader.SetGlobalVector(OriginOffsetId, new Vector4(
                 _worldOriginOffset.x, _worldOriginOffset.y, _worldOriginOffset.z, 0f));
         }

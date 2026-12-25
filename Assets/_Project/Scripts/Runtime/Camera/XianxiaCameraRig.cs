@@ -8,16 +8,19 @@ using Xianxia.Core;
 namespace Xianxia.Runtime
 {
     /// <summary>
-    /// Full-perspective Dolly-Zoom camera rig with Outdoor 1P/3P toggle and 360-degree free orbit in ALL modes.
+    /// Full-perspective camera rig: intimate over-the-shoulder Outdoor 3P / 1P, dynamic Flight chase,
+    /// and tight 360-degree rotatable Indoor diorama with dynamic lighting & volume blending.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class XianxiaCameraRig : MonoBehaviour
     {
         private static readonly int IndoorExteriorDimId = Shader.PropertyToID("_IndoorExteriorDim");
 
-        [Header("Targets")]
+        [Header("Targets & Controllers")]
         public Transform followTarget;
         public Transform activeFocusTarget;
+        public CultivatorController playerController;
+        public SpatialLightingController lightingController;
 
         [Header("Mode Presets")]
         public CameraModeSettings outdoorPreset = CameraModeSettings.CreateDefault(SpatialCameraMode.Outdoor);
@@ -32,27 +35,37 @@ namespace Xianxia.Runtime
         public float firstPersonMinPitch = -75f;
         public float firstPersonMaxPitch = 80f;
 
+        [Header("Third-Person Immersion")]
+        public float sprintFovBoost = 6.5f;
+        public float lookAheadDistance = 0.35f;
+        public float walkBobAmplitude = 0.032f;
+        public float walkBobSpeed = 9.5f;
+        public float collisionRadius = 0.26f;
+        public float collisionBuffer = 0.18f;
+        public float flightBankMaxDegrees = 5.5f;
+
         [Header("URP Volume Blending")]
         public Volume outdoorVolume;
         public Volume indoorVolume;
         public Volume flightVolume;
         public float volumeBlendSpeed = 4.0f;
-        public Color indoorVoidColor = new Color(0.024f, 0.027f, 0.036f);
+        public Color indoorVoidColor = new Color(0.010f, 0.011f, 0.016f);
 
         [Header("Orbit & Zoom Controls")]
         public float yawRotateSpeed = 95f;
-        public float mouseYawSensitivity = 0.22f;
-        public float mousePitchSensitivity = 0.18f;
-        public float scrollZoomSpeed = 1.6f;
+        public float mouseYawSensitivity = 0.20f;
+        public float mousePitchSensitivity = 0.16f;
+        public float scrollZoomSpeed = 1.15f;
 
         public event Action<bool> OnScrollRequestFirstPerson;
 
         private Camera _camera;
         private SpatialCameraMode _currentMode = SpatialCameraMode.Outdoor;
-        private Vector3 _smoothedFocusPos, _focusVelocity;
+        private Vector3 _smoothedFocusPos, _focusVelocity, _lookAheadOffset;
         private float _currentFov, _fovVelocity, _currentPitch, _pitchVelocity;
         private float _currentFrustumHeight, _heightVelocity, _currentYaw, _yawVelocity;
-        private float _freeYaw, _userPitch, _userFrustumHeight, _fpPitch, _currentNearClip;
+        private float _freeYaw, _prevYaw, _userPitch, _userFrustumHeight, _fpPitch, _currentNearClip;
+        private float _currentShoulderOffset, _resolvedDistance, _currentRoll, _bobPhase;
         private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight;
         private bool _firstPersonRequested, _initialized;
         private Color _outdoorFogColor;
@@ -83,9 +96,7 @@ namespace Xianxia.Runtime
         private void Start()
         {
             if (outdoorVolume != null && outdoorVolume.profile != null)
-            {
                 outdoorVolume.profile.TryGet(out _outdoorDof);
-            }
         }
 
         private void OnDisable()
@@ -102,6 +113,8 @@ namespace Xianxia.Runtime
                 CameraModeSettings next = GetPreset(mode);
                 _userPitch = next.pitchDegrees;
                 _userFrustumHeight = next.frustumHeight;
+                if (mode == SpatialCameraMode.Indoor || mode == SpatialCameraMode.BenchFocus)
+                    UnlockCursor();
             }
             activeFocusTarget = (mode == SpatialCameraMode.BenchFocus) ? optionalFocusTarget : null;
         }
@@ -126,42 +139,80 @@ namespace Xianxia.Runtime
                 : followTarget;
             if (anchor == null) return;
 
+            float dt = Time.deltaTime;
+            bool isIndoor = _currentMode == SpatialCameraMode.Indoor || _currentMode == SpatialCameraMode.BenchFocus;
             CameraModeSettings target = GetPreset(_currentMode);
-            HandleInput(Time.deltaTime, target);
+            HandleInput(dt, target, isIndoor);
 
-            Vector3 desiredFocus = anchor.position + target.focusOffset;
-            if (!_initialized)
+            Vector3 desiredLookAhead = Vector3.zero;
+            float speedRatio = 0f;
+            bool isSprinting = false;
+            if (playerController != null && !isIndoor)
             {
-                _smoothedFocusPos = desiredFocus;
-                _initialized = true;
+                speedRatio = playerController.HorizontalSpeedRatio;
+                isSprinting = playerController.IsSprinting;
+                Vector3 vel = playerController.CurrentVelocity;
+                if (vel.sqrMagnitude > 0.04f)
+                    desiredLookAhead = vel.normalized * (lookAheadDistance * speedRatio);
+            }
+            _lookAheadOffset = Vector3.Lerp(_lookAheadOffset, desiredLookAhead, dt * 6f);
+
+            float bobY = 0f;
+            if (!isIndoor && speedRatio > 0.08f && _currentMode == SpatialCameraMode.Outdoor)
+            {
+                _bobPhase += dt * walkBobSpeed * Mathf.Lerp(0.75f, 1.35f, speedRatio);
+                bobY = Mathf.Sin(_bobPhase) * walkBobAmplitude * speedRatio;
             }
             else
             {
-                _smoothedFocusPos = Vector3.SmoothDamp(
-                    _smoothedFocusPos, desiredFocus, ref _focusVelocity, target.positionSmoothTime);
+                _bobPhase = 0f;
             }
 
-            _currentFov = Mathf.SmoothDamp(_currentFov, target.fov, ref _fovVelocity, target.fovSmoothTime);
-            _currentPitch = Mathf.SmoothDamp(_currentPitch, _userPitch, ref _pitchVelocity, 0.12f);
-            _currentFrustumHeight = Mathf.SmoothDamp(
-                _currentFrustumHeight, _userFrustumHeight, ref _heightVelocity, 0.16f);
-            _currentNearClip = Mathf.Lerp(_currentNearClip, target.nearClipPlane, Time.deltaTime * 6f);
+            Vector3 desiredFocus = anchor.position + target.focusOffset + _lookAheadOffset + Vector3.up * bobY;
+            if (!_initialized) { _smoothedFocusPos = desiredFocus; _initialized = true; }
+            else _smoothedFocusPos = Vector3.SmoothDamp(_smoothedFocusPos, desiredFocus, ref _focusVelocity, target.positionSmoothTime);
+
+            float desiredFov = target.fov + ((!isIndoor && isSprinting) ? sprintFovBoost : 0f);
+            _currentFov = Mathf.SmoothDamp(_currentFov, desiredFov, ref _fovVelocity, target.fovSmoothTime);
+            _currentPitch = Mathf.SmoothDamp(_currentPitch, _userPitch, ref _pitchVelocity, 0.10f);
+            _currentFrustumHeight = Mathf.SmoothDamp(_currentFrustumHeight, _userFrustumHeight, ref _heightVelocity, 0.14f);
+            _currentNearClip = Mathf.Lerp(_currentNearClip, target.nearClipPlane, dt * 6f);
+            _currentShoulderOffset = Mathf.Lerp(_currentShoulderOffset, target.shoulderOffsetRight, dt * 6f);
 
             float targetYaw = target.yawSnapEnabled ? target.targetYawDegrees : _freeYaw;
-            _currentYaw = Mathf.SmoothDampAngle(_currentYaw, targetYaw, ref _yawVelocity, 0.10f);
+            _currentYaw = Mathf.SmoothDampAngle(_currentYaw, targetYaw, ref _yawVelocity, 0.08f);
+            float yawRate = dt > 1e-4f ? Mathf.DeltaAngle(_prevYaw, _currentYaw) / dt : 0f;
+            _prevYaw = _currentYaw;
+            float targetRoll = (_currentMode == SpatialCameraMode.Flight)
+                ? Mathf.Clamp(-yawRate * 0.08f, -flightBankMaxDegrees, flightBankMaxDegrees)
+                : 0f;
+            _currentRoll = Mathf.Lerp(_currentRoll, targetRoll, dt * 6f);
 
             float halfFovRad = Mathf.Max(5f, _currentFov) * 0.5f * Mathf.Deg2Rad;
-            float distance = _currentFrustumHeight / (2f * Mathf.Tan(halfFovRad));
+            float rawDistance = _currentFrustumHeight / (2f * Mathf.Tan(halfFovRad));
 
-            Quaternion rot3P = Quaternion.Euler(_currentPitch, _currentYaw, 0f);
-            Vector3 pos3P = _smoothedFocusPos + rot3P * (Vector3.back * distance);
+            Quaternion rot3P = Quaternion.Euler(_currentPitch, _currentYaw, _currentRoll);
+            Vector3 rightXZ = Quaternion.Euler(0f, _currentYaw, 0f) * Vector3.right;
+            Vector3 pivotPos = _smoothedFocusPos + rightXZ * _currentShoulderOffset;
+            Vector3 rayDir = rot3P * Vector3.back;
 
-            _firstPersonBlend = Mathf.SmoothDamp(
-                _firstPersonBlend, _firstPersonRequested ? 1f : 0f, ref _firstPersonBlendVel, 0.18f);
+            float safeDist = rawDistance;
+            if (!isIndoor && _firstPersonBlend < 0.5f)
+            {
+                if (Physics.SphereCast(pivotPos, collisionRadius, rayDir, out RaycastHit hit, rawDistance, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    bool hitPlayer = followTarget != null && (hit.transform == followTarget || hit.transform.IsChildOf(followTarget));
+                    if (!hitPlayer) safeDist = Mathf.Max(1.0f, hit.distance - collisionBuffer);
+                }
+            }
+            _resolvedDistance = Mathf.Lerp(_resolvedDistance, safeDist, dt * (safeDist < _resolvedDistance ? 24f : 8f));
+            Vector3 pos3P = pivotPos + rayDir * _resolvedDistance;
+
+            _firstPersonBlend = Mathf.SmoothDamp(_firstPersonBlend, _firstPersonRequested ? 1f : 0f, ref _firstPersonBlendVel, 0.16f);
             float t = Mathf.Clamp01(_firstPersonBlend);
 
             Vector3 eyeTarget = followTarget != null ? followTarget.position : anchor.position;
-            Vector3 pos1P = eyeTarget + Vector3.up * firstPersonEyeHeight;
+            Vector3 pos1P = eyeTarget + Vector3.up * (firstPersonEyeHeight + bobY * 0.65f);
             Quaternion rot1P = Quaternion.Euler(_fpPitch, _freeYaw, 0f);
 
             transform.position = Vector3.Lerp(pos3P, pos1P, t);
@@ -169,10 +220,10 @@ namespace Xianxia.Runtime
             _camera.fieldOfView = Mathf.Lerp(_currentFov, firstPersonFov, t);
             _camera.nearClipPlane = Mathf.Max(0.05f, Mathf.Lerp(_currentNearClip, firstPersonNearClip, t));
 
-            UpdateVolumes(Time.deltaTime, distance);
+            UpdateVolumes(dt, _resolvedDistance);
         }
 
-        private void HandleInput(float dt, CameraModeSettings preset)
+        private void HandleInput(float dt, CameraModeSettings preset, bool isIndoor)
         {
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
@@ -181,51 +232,43 @@ namespace Xianxia.Runtime
             {
                 if (kb.qKey.isPressed) _freeYaw += yawRotateSpeed * dt;
                 if (kb.eKey.isPressed) _freeYaw -= yawRotateSpeed * dt;
-                if (kb.escapeKey.wasPressedThisFrame) UnlockCursor();
+                if (kb.escapeKey.wasPressedThisFrame || kb.leftAltKey.wasPressedThisFrame) UnlockCursor();
             }
+            if (mouse == null) return;
 
-            if (_firstPersonRequested && mouse != null)
+            bool allowCursorLock = !isIndoor;
+            if (allowCursorLock && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             {
-                if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
-                {
-                    Cursor.lockState = CursorLockMode.Locked;
-                    Cursor.visible = false;
-                }
-
-                if (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed)
-                {
-                    Vector2 delta = mouse.delta.ReadValue();
-                    _freeYaw += delta.x * mouseYawSensitivity;
-                    _fpPitch = Mathf.Clamp(_fpPitch - delta.y * mousePitchSensitivity, firstPersonMinPitch, firstPersonMaxPitch);
-                }
-
-                float scrollFp = mouse.scroll.ReadValue().y;
-                if (scrollFp < -0.01f) OnScrollRequestFirstPerson?.Invoke(false);
-                return;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
             }
 
-            if (preset.allowFreeOrbit && mouse != null && mouse.rightButton.isPressed)
+            bool rotateActive = (Cursor.lockState == CursorLockMode.Locked) || (preset.allowFreeOrbit && mouse.rightButton.isPressed);
+            if (rotateActive)
             {
                 Vector2 delta = mouse.delta.ReadValue();
                 _freeYaw += delta.x * mouseYawSensitivity;
-                _userPitch = Mathf.Clamp(_userPitch - delta.y * mousePitchSensitivity, preset.minPitchDegrees, preset.maxPitchDegrees);
+                if (_firstPersonRequested)
+                    _fpPitch = Mathf.Clamp(_fpPitch - delta.y * mousePitchSensitivity, firstPersonMinPitch, firstPersonMaxPitch);
+                else
+                    _userPitch = Mathf.Clamp(_userPitch - delta.y * mousePitchSensitivity, preset.minPitchDegrees, preset.maxPitchDegrees);
             }
 
-            if (mouse != null)
+            float scroll = mouse.scroll.ReadValue().y;
+            if (Mathf.Abs(scroll) > 0.01f)
             {
-                float scroll = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(scroll) > 0.01f)
+                if (_firstPersonRequested)
+                {
+                    if (scroll < -0.01f) OnScrollRequestFirstPerson?.Invoke(false);
+                }
+                else
                 {
                     float nextHeight = _userFrustumHeight - Mathf.Sign(scroll) * scrollZoomSpeed;
                     bool canEnterFp = _currentMode == SpatialCameraMode.Outdoor || _currentMode == SpatialCameraMode.Flight;
                     if (canEnterFp && scroll > 0.01f && _userFrustumHeight <= preset.minFrustumHeight + 0.1f)
-                    {
                         OnScrollRequestFirstPerson?.Invoke(true);
-                    }
                     else
-                    {
                         _userFrustumHeight = Mathf.Clamp(nextHeight, preset.minFrustumHeight, preset.maxFrustumHeight);
-                    }
                 }
             }
         }
@@ -251,8 +294,16 @@ namespace Xianxia.Runtime
 
             _indoorDimWeight = Mathf.MoveTowards(_indoorDimWeight, isIndoor ? 1f : 0f, step);
             Shader.SetGlobalFloat(IndoorExteriorDimId, _indoorDimWeight);
-            RenderSettings.fogColor = Color.Lerp(_outdoorFogColor, indoorVoidColor, _indoorDimWeight);
-            if (_indoorDimWeight > 0.85f)
+            if (lightingController != null)
+            {
+                lightingController.ApplyBlend(_indoorDimWeight);
+            }
+            else
+            {
+                RenderSettings.fogColor = Color.Lerp(_outdoorFogColor, indoorVoidColor, _indoorDimWeight);
+            }
+
+            if (_indoorDimWeight > 0.72f)
             {
                 _camera.clearFlags = CameraClearFlags.SolidColor;
                 _camera.backgroundColor = indoorVoidColor;
@@ -269,7 +320,9 @@ namespace Xianxia.Runtime
             _currentPitch = _userPitch = preset.pitchDegrees;
             _currentFrustumHeight = _userFrustumHeight = preset.frustumHeight;
             _currentNearClip = preset.nearClipPlane;
-            _currentYaw = _freeYaw = preset.targetYawDegrees;
+            _currentShoulderOffset = preset.shoulderOffsetRight;
+            _resolvedDistance = preset.ComputeDollyDistance();
+            _currentYaw = _prevYaw = _freeYaw = preset.targetYawDegrees;
             _fpPitch = 4f;
             _camera.fieldOfView = _currentFov;
             _camera.nearClipPlane = _currentNearClip;

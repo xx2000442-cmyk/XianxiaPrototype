@@ -31,7 +31,7 @@ namespace Xianxia.Editor
             var profiles = CreateVolumeProfiles();
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            SetupLightingAndEnvironment();
+            Light sun = SetupLightingAndEnvironment();
 
             Transform envRoot = new GameObject("Environment").transform;
             BuildCliffAndDistantMountains(envRoot, mats.stone, mats.cliff, mats.mountain);
@@ -39,9 +39,12 @@ namespace Xianxia.Editor
 
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
             Transform furnaceAnchor = BuildInteriorProps(pavilion.root, mats);
+            SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, furnaceAnchor);
             var playerRefs = BuildCultivatorPlayer(mats.cultivator);
 
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, furnaceAnchor, profiles);
+            rigRefs.rig.playerController = playerRefs.controller;
+            rigRefs.rig.lightingController = lightingCtrl;
             playerRefs.controller.cameraRig = rigRefs.rig;
             playerRefs.controller.furnaceTarget = furnaceAnchor;
             if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
@@ -65,24 +68,39 @@ namespace Xianxia.Editor
             EditorUtility.SetDirty(urp);
         }
 
-        private static void SetupLightingAndEnvironment()
+        private static Light SetupLightingAndEnvironment()
         {
             GameObject sunGo = new GameObject("Sun_DirectionalLight");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1.0f, 0.91f, 0.76f);
-            sun.intensity = 1.35f;
+            sun.color = new Color(1.0f, 0.87f, 0.68f);
+            sun.intensity = 1.55f;
             sun.shadows = LightShadows.Soft;
-            sunGo.transform.rotation = Quaternion.Euler(34f, -42f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(26f, -48f, 0f);
+
+            Shader skyShader = Shader.Find("Skybox/Procedural");
+            if (skyShader != null)
+            {
+                Material skyMat = SaveOrLoadMat(MatDir + "/Mat_XianxiaDuskSky.mat", skyShader);
+                skyMat.SetFloat("_SunSize", 0.045f);
+                skyMat.SetFloat("_SunSizeConvergence", 6f);
+                skyMat.SetFloat("_AtmosphereThickness", 1.35f);
+                skyMat.SetColor("_SkyTint", new Color(0.26f, 0.36f, 0.52f));
+                skyMat.SetColor("_GroundColor", new Color(0.22f, 0.18f, 0.16f));
+                skyMat.SetFloat("_Exposure", 1.15f);
+                EditorUtility.SetDirty(skyMat);
+                RenderSettings.skybox = skyMat;
+            }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.36f, 0.44f, 0.58f);
-            RenderSettings.ambientEquatorColor = new Color(0.32f, 0.34f, 0.38f);
-            RenderSettings.ambientGroundColor = new Color(0.20f, 0.16f, 0.14f);
+            RenderSettings.ambientSkyColor = new Color(0.42f, 0.44f, 0.56f);
+            RenderSettings.ambientEquatorColor = new Color(0.48f, 0.40f, 0.34f);
+            RenderSettings.ambientGroundColor = new Color(0.22f, 0.17f, 0.14f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.58f, 0.66f, 0.72f);
-            RenderSettings.fogDensity = 0.008f;
+            RenderSettings.fogColor = new Color(0.57f, 0.51f, 0.46f);
+            RenderSettings.fogDensity = 0.011f;
+            return sun;
         }
 
         private struct MaterialSet
@@ -208,15 +226,15 @@ namespace Xianxia.Editor
                 st.highlights.overrideState = true; st.highlights.value = new Color(1.0f, 0.91f, 0.76f);
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
-                bl.intensity.overrideState = true; bl.intensity.value = 0.38f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.42f;
                 bl.scatter.overrideState = true; bl.scatter.value = 0.65f;
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Bokeh;
-                dof.focusDistance.overrideState = true; dof.focusDistance.value = 12f;
-                dof.focalLength.overrideState = true; dof.focalLength.value = 66f;
-                dof.aperture.overrideState = true; dof.aperture.value = 3.4f;
+                dof.focusDistance.overrideState = true; dof.focusDistance.value = 5f;
+                dof.focalLength.overrideState = true; dof.focalLength.value = 42f;
+                dof.aperture.overrideState = true; dof.aperture.value = 4.5f;
                 var vig = AddOrGet<Vignette>(profile);
-                vig.intensity.overrideState = true; vig.intensity.value = 0.24f;
+                vig.intensity.overrideState = true; vig.intensity.value = 0.20f;
                 var chr = AddOrGet<ChromaticAberration>(profile);
                 chr.intensity.overrideState = true; chr.intensity.value = 0.01f;
             });
@@ -226,19 +244,19 @@ namespace Xianxia.Editor
                 var tm = AddOrGet<Tonemapping>(profile);
                 tm.mode.overrideState = true; tm.mode.value = TonemappingMode.Neutral;
                 var ca = AddOrGet<ColorAdjustments>(profile);
-                ca.postExposure.overrideState = true; ca.postExposure.value = 0.06f;
-                ca.contrast.overrideState = true; ca.contrast.value = 14f;
-                ca.saturation.overrideState = true; ca.saturation.value = 16f;
+                ca.postExposure.overrideState = true; ca.postExposure.value = -0.04f;
+                ca.contrast.overrideState = true; ca.contrast.value = 18f;
+                ca.saturation.overrideState = true; ca.saturation.value = 14f;
                 var st = AddOrGet<SplitToning>(profile);
                 st.shadows.overrideState = true; st.shadows.value = new Color(0.36f, 0.42f, 0.52f);
                 st.highlights.overrideState = true; st.highlights.value = new Color(1.0f, 0.88f, 0.68f);
                 var bl = AddOrGet<Bloom>(profile);
-                bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
-                bl.intensity.overrideState = true; bl.intensity.value = 0.44f;
+                bl.threshold.overrideState = true; bl.threshold.value = 0.95f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.52f;
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Off;
                 var vig = AddOrGet<Vignette>(profile);
-                vig.intensity.overrideState = true; vig.intensity.value = 0.30f;
+                vig.intensity.overrideState = true; vig.intensity.value = 0.36f;
                 var chr = AddOrGet<ChromaticAberration>(profile);
                 chr.intensity.overrideState = true; chr.intensity.value = 0.01f;
             });
@@ -459,6 +477,47 @@ namespace Xianxia.Editor
             MakeBox("StorageCrate_A", pavilion, new Vector3(2.85f, 0.45f, 2.4f), new Vector3(0.9f, 0.9f, 0.9f), mats.crate);
             MakeBox("StorageCrate_B", pavilion, new Vector3(2.15f, 0.35f, 2.55f), new Vector3(0.65f, 0.7f, 0.65f), mats.crate);
             return furnace.transform;
+        }
+
+        private static SpatialLightingController BuildAtmosphereLights(Transform pavilion, Light sun, Transform furnace)
+        {
+            GameObject winGo = new GameObject("IndoorWindow_SpotLight");
+            winGo.transform.SetParent(pavilion, false);
+            winGo.transform.localPosition = new Vector3(-4.8f, 2.7f, 0.2f);
+            winGo.transform.LookAt(pavilion.TransformPoint(new Vector3(0.4f, 0.2f, 0.0f)));
+            Light winSpot = winGo.AddComponent<Light>();
+            winSpot.type = LightType.Spot;
+            winSpot.spotAngle = 58f;
+            winSpot.range = 13f;
+            winSpot.color = new Color(1.0f, 0.88f, 0.64f);
+            winSpot.intensity = 1.0f;
+            winSpot.shadows = LightShadows.Soft;
+
+            GameObject cornerGo = new GameObject("IndoorCorner_LanternLight");
+            cornerGo.transform.SetParent(pavilion, false);
+            cornerGo.transform.localPosition = new Vector3(-2.3f, 2.15f, 1.9f);
+            Light corner = cornerGo.AddComponent<Light>();
+            corner.type = LightType.Point;
+            corner.color = new Color(1.0f, 0.64f, 0.28f);
+            corner.range = 6.5f;
+            corner.intensity = 0.8f;
+
+            GameObject doorGo = new GameObject("ExteriorDoorway_LanternLight");
+            doorGo.transform.SetParent(pavilion, false);
+            doorGo.transform.localPosition = new Vector3(0f, 2.55f, -4.1f);
+            Light doorway = doorGo.AddComponent<Light>();
+            doorway.type = LightType.Point;
+            doorway.color = new Color(1.0f, 0.61f, 0.25f);
+            doorway.range = 8.5f;
+            doorway.intensity = 4.8f;
+
+            SpatialLightingController ctrl = pavilion.gameObject.AddComponent<SpatialLightingController>();
+            ctrl.directionalSun = sun;
+            ctrl.windowSpotLight = winSpot;
+            ctrl.cornerLanternLight = corner;
+            ctrl.exteriorDoorwayLantern = doorway;
+            ctrl.furnaceFlicker = furnace.GetComponentInChildren<FurnaceLightFlicker>();
+            return ctrl;
         }
 
         private static (Transform root, CultivatorController controller, PixelBillboardVisual visual) BuildCultivatorPlayer(Material spriteMat)

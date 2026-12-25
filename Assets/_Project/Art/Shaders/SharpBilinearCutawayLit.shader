@@ -206,8 +206,8 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                     color.rgb += mainLight.color * specStepped * _PixelSpecularStrength * (1.0 - extMask);
                 }
 
-                // 94% exterior blackout void when player is indoors (Back-to-the-Dawn framing).
-                color.rgb = lerp(color.rgb, half3(0.02, 0.022, 0.03), extMask * 0.94);
+                // 99% pure-black exterior void when player is indoors (Back-to-the-Dawn framing).
+                color.rgb = lerp(color.rgb, half3(0.008, 0.009, 0.012), extMask * 0.99);
                 return half4(color.rgb, 1.0);
             }
             ENDHLSL

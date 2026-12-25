@@ -69,11 +69,14 @@ namespace Xianxia.Editor
             {
                 int plank = y / 8;
                 bool seam = (y % 8 == 0) || ((x + plank * 23) % 64 == 0);
-                float streak = Mathf.Sin((x * 0.22f) + plank * 1.9f) * 0.04f;
-                float tone = ((plank * 17) % 5) * 0.025f;
+                bool highlightRow = (y % 8 == 1 || y % 8 == 2) && !seam;
+                float streak = Mathf.Sin((x * 0.28f) + plank * 2.3f) * 0.06f;
+                float grain = (((x * 11 + y * 5) ^ (plank * 13)) & 7) * 0.012f;
+                float tone = ((plank * 17) % 5) * 0.03f;
                 Color c = seam
-                    ? new Color(0.16f, 0.10f, 0.07f)
-                    : new Color(0.36f + tone + streak, 0.23f + tone * 0.7f, 0.14f + tone * 0.4f);
+                    ? new Color(0.11f, 0.065f, 0.045f)
+                    : new Color(0.38f + tone + streak + grain, 0.24f + tone * 0.7f + grain * 0.6f, 0.13f + tone * 0.4f);
+                if (highlightRow) c *= 1.12f;
                 tex.SetPixel(x, y, c);
             }
             tex.Apply();
@@ -100,11 +103,14 @@ namespace Xianxia.Editor
         public static Texture2D CreateWallCap(int size = 32)
         {
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color ink = new Color(0.05f, 0.047f, 0.063f);
+            Color goldBevel = new Color(0.65f, 0.52f, 0.32f);
+            Color inner = new Color(0.18f, 0.16f, 0.15f);
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                bool edge = x == 0 || y == 0 || x == size - 1 || y == size - 1;
-                Color c = edge ? new Color(0.11f, 0.11f, 0.13f) : new Color(0.20f, 0.21f, 0.23f);
+                int border = Mathf.Min(Mathf.Min(x, y), Mathf.Min(size - 1 - x, size - 1 - y));
+                Color c = border < 2 ? ink : (border < 5 ? goldBevel : inner);
                 tex.SetPixel(x, y, c);
             }
             tex.Apply();
@@ -161,6 +167,69 @@ namespace Xianxia.Editor
                     tex.SetPixel(x, y, final);
                 }
             }
+        }
+
+        public static Texture2D CreateCrateTexture(int size = 32)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color ink = new Color(0.08f, 0.06f, 0.05f);
+            Color wood = new Color(0.56f, 0.40f, 0.24f);
+            Color plankDark = new Color(0.36f, 0.24f, 0.14f);
+            Color rivet = new Color(0.72f, 0.74f, 0.76f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool outer = x < 2 || y < 2 || x >= size - 2 || y >= size - 2;
+                bool frame = x < 5 || y < 5 || x >= size - 5 || y >= size - 5;
+                bool diag = Mathf.Abs(x - y) < 2;
+                bool isRivet = (x == 3 || x == size - 4) && (y == 3 || y == size - 4);
+                Color c = outer ? ink : (isRivet ? rivet : (frame || diag ? plankDark : wood));
+                if (!outer && !frame && !diag && (y % 6 == 0)) c *= 0.80f;
+                tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        public static Texture2D CreateHerbCabinetTexture(int size = 64)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color ink = new Color(0.07f, 0.05f, 0.04f);
+            Color frame = new Color(0.28f, 0.17f, 0.11f);
+            Color drawer = new Color(0.44f, 0.27f, 0.16f);
+            Color brass = new Color(0.86f, 0.68f, 0.28f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool outer = x < 2 || y < 2 || x >= size - 2 || y >= size - 2;
+                int lx = x % 16; int ly = y % 16;
+                bool grid = lx < 2 || ly < 2 || lx >= 14 || ly >= 14;
+                bool pull = (lx == 7 || lx == 8) && (ly == 7 || ly == 8);
+                Color c = outer ? ink : (pull ? brass : (grid ? frame : drawer));
+                if (!outer && !grid && ly >= 11) c *= 1.12f;
+                tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        public static Texture2D CreateBronzeFurnaceTexture(int size = 32)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color patina = new Color(0.28f, 0.34f, 0.30f);
+            Color bronze = new Color(0.52f, 0.38f, 0.22f);
+            Color rune = new Color(0.95f, 0.56f, 0.20f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool rim = y < 3 || y >= size - 3;
+                bool band = y >= 14 && y <= 17 && (x % 4 != 0);
+                float n = (((x * 13 + y * 29) & 7) / 7f) * 0.22f;
+                Color c = rim ? new Color(0.16f, 0.12f, 0.09f) : (band ? rune : Color.Lerp(bronze, patina, n));
+                tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return tex;
         }
     }
 }

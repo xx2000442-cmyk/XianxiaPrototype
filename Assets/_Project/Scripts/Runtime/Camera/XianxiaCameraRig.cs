@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Xianxia.Core;
 
 namespace Xianxia.Runtime
@@ -36,6 +37,7 @@ namespace Xianxia.Runtime
         public Volume indoorVolume;
         public Volume flightVolume;
         public float volumeBlendSpeed = 4.0f;
+        public Color indoorVoidColor = new Color(0.024f, 0.027f, 0.036f);
 
         [Header("Orbit & Zoom Controls")]
         public float yawRotateSpeed = 95f;
@@ -53,6 +55,8 @@ namespace Xianxia.Runtime
         private float _freeYaw, _userPitch, _userFrustumHeight, _fpPitch, _currentNearClip;
         private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight;
         private bool _firstPersonRequested, _initialized;
+        private Color _outdoorFogColor;
+        private DepthOfField _outdoorDof;
 
         public SpatialCameraMode CurrentMode => _currentMode;
         public bool IsFirstPersonRequested => _firstPersonRequested;
@@ -72,12 +76,22 @@ namespace Xianxia.Runtime
         {
             _camera = GetComponent<Camera>();
             _camera.orthographic = false;
+            _outdoorFogColor = RenderSettings.fogColor;
             ApplyInstantPreset(GetPreset(_currentMode));
+        }
+
+        private void Start()
+        {
+            if (outdoorVolume != null && outdoorVolume.profile != null)
+            {
+                outdoorVolume.profile.TryGet(out _outdoorDof);
+            }
         }
 
         private void OnDisable()
         {
             UnlockCursor();
+            if (_initialized) RenderSettings.fogColor = _outdoorFogColor;
         }
 
         public void SetMode(SpatialCameraMode mode, Transform optionalFocusTarget = null)
@@ -155,7 +169,7 @@ namespace Xianxia.Runtime
             _camera.fieldOfView = Mathf.Lerp(_currentFov, firstPersonFov, t);
             _camera.nearClipPlane = Mathf.Max(0.05f, Mathf.Lerp(_currentNearClip, firstPersonNearClip, t));
 
-            UpdateVolumes(Time.deltaTime);
+            UpdateVolumes(Time.deltaTime, distance);
         }
 
         private void HandleInput(float dt, CameraModeSettings preset)
@@ -216,7 +230,7 @@ namespace Xianxia.Runtime
             }
         }
 
-        private void UpdateVolumes(float dt)
+        private void UpdateVolumes(float dt, float cameraDistance)
         {
             bool isIndoor = _currentMode == SpatialCameraMode.Indoor || _currentMode == SpatialCameraMode.BenchFocus;
             bool isFlight = _currentMode == SpatialCameraMode.Flight;
@@ -229,8 +243,24 @@ namespace Xianxia.Runtime
             if (flightVolume != null)
                 flightVolume.weight = Mathf.MoveTowards(flightVolume.weight, isFlight ? 1f : 0f, step);
 
+            if (_outdoorDof != null)
+            {
+                _outdoorDof.active = (_firstPersonBlend < 0.35f) && (_currentMode == SpatialCameraMode.Outdoor);
+                _outdoorDof.focusDistance.value = Mathf.Max(1.5f, cameraDistance);
+            }
+
             _indoorDimWeight = Mathf.MoveTowards(_indoorDimWeight, isIndoor ? 1f : 0f, step);
             Shader.SetGlobalFloat(IndoorExteriorDimId, _indoorDimWeight);
+            RenderSettings.fogColor = Color.Lerp(_outdoorFogColor, indoorVoidColor, _indoorDimWeight);
+            if (_indoorDimWeight > 0.85f)
+            {
+                _camera.clearFlags = CameraClearFlags.SolidColor;
+                _camera.backgroundColor = indoorVoidColor;
+            }
+            else
+            {
+                _camera.clearFlags = CameraClearFlags.Skybox;
+            }
         }
 
         private void ApplyInstantPreset(CameraModeSettings preset)

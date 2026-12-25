@@ -10,6 +10,9 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
         _UseSharpBilinear("Use Sharp Bilinear", Float) = 1.0
         _UseDitherCutaway("Use Dither Cutaway", Float) = 0.0
         _ExteriorDimStrength("Exterior Dim Strength", Range(0.0, 1.0)) = 0.0
+        _PixelSpecularSteps("Pixel Specular Steps", Float) = 0.0
+        _PixelSpecularStrength("Pixel Specular Strength", Range(0.0, 2.0)) = 0.0
+        _PixelSpecularPower("Pixel Specular Power", Range(4.0, 128.0)) = 28.0
         _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
         [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clipping", Float) = 0.0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull Mode", Float) = 2.0
@@ -38,6 +41,9 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             half _UseSharpBilinear;
             half _UseDitherCutaway;
             half _ExteriorDimStrength;
+            half _PixelSpecularSteps;
+            half _PixelSpecularStrength;
+            half _PixelSpecularPower;
             half _Cutoff;
         CBUFFER_END
 
@@ -166,9 +172,9 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                     clip(tex.a - _Cutoff);
                 #endif
 
-                half dimFactor = lerp(1.0, 1.0 - 0.35 * _ExteriorDimStrength, saturate(_IndoorExteriorDim));
+                half extMask = saturate(_IndoorExteriorDim) * _ExteriorDimStrength;
                 SurfaceData surfaceData = (SurfaceData)0;
-                surfaceData.albedo = tex.rgb * dimFactor;
+                surfaceData.albedo = tex.rgb;
                 surfaceData.alpha = 1.0;
                 surfaceData.metallic = _Metallic;
                 surfaceData.smoothness = _Smoothness;
@@ -188,6 +194,20 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
                     inputData, surfaceData, false, true, false, false, true, false, true);
                 color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+
+                if (_PixelSpecularSteps > 0.5 && _PixelSpecularStrength > 0.001)
+                {
+                    Light mainLight = GetMainLight(inputData.shadowCoord, true, false);
+                    half3 halfVec = normalize(mainLight.direction + inputData.viewDirectionWS);
+                    half ndoth = saturate(dot(inputData.normalWS, halfVec));
+                    half grain = saturate(dot(tex.rgb, half3(0.3, 0.59, 0.11)) * 1.9);
+                    half specRaw = pow(ndoth, max(_PixelSpecularPower, 4.0)) * grain * mainLight.shadowAttenuation;
+                    half specStepped = floor(specRaw * _PixelSpecularSteps + 0.35) / _PixelSpecularSteps;
+                    color.rgb += mainLight.color * specStepped * _PixelSpecularStrength * (1.0 - extMask);
+                }
+
+                // 94% exterior blackout void when player is indoors (Back-to-the-Dawn framing).
+                color.rgb = lerp(color.rgb, half3(0.02, 0.022, 0.03), extMask * 0.94);
                 return half4(color.rgb, 1.0);
             }
             ENDHLSL

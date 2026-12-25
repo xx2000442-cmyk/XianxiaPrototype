@@ -32,8 +32,11 @@ Material:
     - _AlphaClip: 0
     - _Cull: 2
     - _Cutoff: 0.5
-    - _ExteriorDimStrength: 0.3
+    - _ExteriorDimStrength: 1
     - _Metallic: 0
+    - _PixelSpecularPower: 28
+    - _PixelSpecularSteps: 0
+    - _PixelSpecularStrength: 0
     - _Smoothness: 0.25
     - _UseDitherCutaway: 0
     - _UseSharpBilinear: 1

@@ -88,7 +88,7 @@ namespace Xianxia.Editor
         private struct MaterialSet
         {
             public Material stone, wood, wallPlaster, wallCap, roof, cliff, mountain;
-            public Material bamboo, bambooPole, bronze, emissiveCore, cultivator, lightBeam;
+            public Material bamboo, bambooPole, bronze, emissiveCore, cultivator, lightBeam, herbCabinet, crate;
         }
 
         private struct VolumeProfileSet
@@ -110,19 +110,37 @@ namespace Xianxia.Editor
             Texture2D tRoof = M0PixelTextures.SaveAndImport(TexDir + "/Tex_RoofTile_64.png", M0PixelTextures.CreateRoofTile(), false, false);
             Texture2D tBamboo = M0PixelTextures.SaveAndImport(TexDir + "/Tex_BambooLeaf_64.png", M0PixelTextures.CreateBambooLeaf(), false, true);
             Texture2D tPlayer = M0PixelTextures.SaveAndImport(TexDir + "/Tex_Cultivator_32x48.png", M0SpriteGenerator.CreateCultivatorSprite(), true, true);
+            Texture2D tCrate = M0PixelTextures.SaveAndImport(TexDir + "/Tex_Crate_32.png", M0PixelTextures.CreateCrateTexture(), false, false);
+            Texture2D tCabinet = M0PixelTextures.SaveAndImport(TexDir + "/Tex_HerbCabinet_64.png", M0PixelTextures.CreateHerbCabinetTexture(), false, false);
+            Texture2D tBronze = M0PixelTextures.SaveAndImport(TexDir + "/Tex_Bronze_32.png", M0PixelTextures.CreateBronzeFurnaceTexture(), false, false);
 
             MaterialSet m;
-            m.stone = MakeMat("Mat_StoneTile", cutShader, tStone, Color.white, 0.15f, 0f, false, false, 0.6f, new Vector2(12, 12));
-            m.wood = MakeMat("Mat_WoodFloor", cutShader, tWood, Color.white, 0.68f, 0f, false, false, 0f, new Vector2(4, 3.5f));
-            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, tWall, Color.white, 0.12f, 0f, false, false, 0.2f, Vector2.one);
-            m.wallCap = MakeMat("Mat_WallCap", cutShader, tCap, Color.white, 0.15f, 0f, false, false, 0f, new Vector2(4, 1));
-            m.roof = MakeMat("Mat_RoofTile", cutShader, tRoof, Color.white, 0.25f, 0f, false, false, 0.3f, new Vector2(6, 3));
-            m.cliff = MakeMat("Mat_CliffRock", cutShader, tStone, new Color(0.55f, 0.58f, 0.62f), 0.1f, 0f, false, false, 0.8f, new Vector2(6, 4));
-            m.mountain = MakeMat("Mat_MountainHLOD", cutShader, null, new Color(0.32f, 0.39f, 0.46f), 0.05f, 0f, false, false, 0.7f, Vector2.one);
-            m.bamboo = MakeMat("Mat_BambooLeaf", cutShader, tBamboo, Color.white, 0.18f, 0f, true, true, 0.85f, Vector2.one);
+            // Exterior materials dim to 94% dark void when player is indoors (Scheme C).
+            m.stone = MakeMat("Mat_StoneTile", cutShader, tStone, Color.white, 0.16f, 0f, false, false, 1.0f, new Vector2(12, 12));
+            m.roof = MakeMat("Mat_RoofTile", cutShader, tRoof, Color.white, 0.25f, 0f, false, false, 1.0f, new Vector2(6, 3));
+            m.cliff = MakeMat("Mat_CliffRock", cutShader, tStone, new Color(0.55f, 0.58f, 0.62f), 0.10f, 0f, false, false, 1.0f, new Vector2(6, 4));
+            m.mountain = MakeMat("Mat_MountainHLOD", cutShader, null, new Color(0.32f, 0.39f, 0.46f), 0.05f, 0f, false, false, 1.0f, Vector2.one);
+            m.bamboo = MakeMat("Mat_BambooLeaf", cutShader, tBamboo, Color.white, 0.18f, 0f, true, true, 1.0f, Vector2.one);
             m.bamboo.SetFloat("_Cull", 0f);
-            m.bambooPole = MakeMat("Mat_BambooPole", cutShader, null, new Color(0.28f, 0.46f, 0.24f), 0.3f, 0f, true, false, 0.85f, Vector2.one);
-            m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, null, new Color(0.46f, 0.35f, 0.22f), 0.48f, 0.78f, false, false, 0f, Vector2.one);
+            m.bambooPole = MakeMat("Mat_BambooPole", cutShader, null, new Color(0.28f, 0.46f, 0.24f), 0.30f, 0f, true, false, 1.0f, Vector2.one);
+
+            // Interior materials stay crisp HD 3D with dense 32-PPU pixel textures and zero blackout.
+            m.wood = MakeMat("Mat_WoodFloor", cutShader, tWood, Color.white, 0.72f, 0f, false, false, 0f, new Vector2(4, 3.5f));
+            m.wood.SetFloat("_PixelSpecularSteps", 3f);
+            m.wood.SetFloat("_PixelSpecularStrength", 0.85f);
+            m.wood.SetFloat("_PixelSpecularPower", 26f);
+            EditorUtility.SetDirty(m.wood);
+
+            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, tWall, Color.white, 0.12f, 0f, false, false, 0f, Vector2.one);
+            m.wallCap = MakeMat("Mat_WallCap", cutShader, tCap, Color.white, 0.18f, 0f, false, false, 0f, new Vector2(3, 1));
+            m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, tBronze, Color.white, 0.50f, 0.75f, false, false, 0f, Vector2.one);
+            m.bronze.SetFloat("_PixelSpecularSteps", 3f);
+            m.bronze.SetFloat("_PixelSpecularStrength", 0.55f);
+            m.bronze.SetFloat("_PixelSpecularPower", 22f);
+            EditorUtility.SetDirty(m.bronze);
+
+            m.herbCabinet = MakeMat("Mat_HerbCabinet", cutShader, tCabinet, Color.white, 0.22f, 0f, false, false, 0f, Vector2.one);
+            m.crate = MakeMat("Mat_Crate", cutShader, tCrate, Color.white, 0.18f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore = MakeMat("Mat_FurnaceFire", cutShader, null, new Color(1f, 0.55f, 0.18f), 0.2f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore.SetColor("_EmissionColor", new Color(2.4f, 0.95f, 0.25f, 1f));
 
@@ -181,40 +199,46 @@ namespace Xianxia.Editor
             set.outdoor = CreateOrUpdateProfile(VolDir + "/Vol_Outdoor.asset", profile =>
             {
                 var tm = AddOrGet<Tonemapping>(profile);
-                tm.mode.overrideState = true; tm.mode.value = TonemappingMode.Neutral;
+                tm.mode.overrideState = true; tm.mode.value = TonemappingMode.ACES;
                 var ca = AddOrGet<ColorAdjustments>(profile);
-                ca.saturation.overrideState = true; ca.saturation.value = 10f;
-                ca.contrast.overrideState = true; ca.contrast.value = 6f;
+                ca.saturation.overrideState = true; ca.saturation.value = 14f;
+                ca.contrast.overrideState = true; ca.contrast.value = 10f;
                 var st = AddOrGet<SplitToning>(profile);
-                st.shadows.overrideState = true; st.shadows.value = new Color(0.42f, 0.48f, 0.58f);
-                st.highlights.overrideState = true; st.highlights.value = new Color(0.98f, 0.92f, 0.80f);
+                st.shadows.overrideState = true; st.shadows.value = new Color(0.38f, 0.46f, 0.60f);
+                st.highlights.overrideState = true; st.highlights.value = new Color(1.0f, 0.91f, 0.76f);
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
-                bl.intensity.overrideState = true; bl.intensity.value = 0.35f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.38f;
                 bl.scatter.overrideState = true; bl.scatter.value = 0.65f;
                 var dof = AddOrGet<DepthOfField>(profile);
-                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Gaussian;
-                dof.gaussianStart.overrideState = true; dof.gaussianStart.value = 24f;
-                dof.gaussianEnd.overrideState = true; dof.gaussianEnd.value = 70f;
+                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Bokeh;
+                dof.focusDistance.overrideState = true; dof.focusDistance.value = 12f;
+                dof.focalLength.overrideState = true; dof.focalLength.value = 66f;
+                dof.aperture.overrideState = true; dof.aperture.value = 3.4f;
                 var vig = AddOrGet<Vignette>(profile);
-                vig.intensity.overrideState = true; vig.intensity.value = 0.22f;
+                vig.intensity.overrideState = true; vig.intensity.value = 0.24f;
                 var chr = AddOrGet<ChromaticAberration>(profile);
                 chr.intensity.overrideState = true; chr.intensity.value = 0.01f;
             });
 
             set.indoor = CreateOrUpdateProfile(VolDir + "/Vol_Indoor.asset", profile =>
             {
+                var tm = AddOrGet<Tonemapping>(profile);
+                tm.mode.overrideState = true; tm.mode.value = TonemappingMode.Neutral;
                 var ca = AddOrGet<ColorAdjustments>(profile);
-                ca.postExposure.overrideState = true; ca.postExposure.value = -0.06f;
-                ca.contrast.overrideState = true; ca.contrast.value = 10f;
-                ca.saturation.overrideState = true; ca.saturation.value = 12f;
+                ca.postExposure.overrideState = true; ca.postExposure.value = 0.06f;
+                ca.contrast.overrideState = true; ca.contrast.value = 14f;
+                ca.saturation.overrideState = true; ca.saturation.value = 16f;
+                var st = AddOrGet<SplitToning>(profile);
+                st.shadows.overrideState = true; st.shadows.value = new Color(0.36f, 0.42f, 0.52f);
+                st.highlights.overrideState = true; st.highlights.value = new Color(1.0f, 0.88f, 0.68f);
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
-                bl.intensity.overrideState = true; bl.intensity.value = 0.42f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.44f;
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Off;
                 var vig = AddOrGet<Vignette>(profile);
-                vig.intensity.overrideState = true; vig.intensity.value = 0.28f;
+                vig.intensity.overrideState = true; vig.intensity.value = 0.30f;
                 var chr = AddOrGet<ChromaticAberration>(profile);
                 chr.intensity.overrideState = true; chr.intensity.value = 0.01f;
             });
@@ -355,6 +379,8 @@ namespace Xianxia.Editor
 
             BuildLightBeam("LightBeam_WestWindow", rootGo.transform, new Vector3(-2.2f, 1.3f, 0.2f), Quaternion.Euler(34f, 90f, 0f), new Vector3(2.4f, 4.0f, 1f), mats.lightBeam);
             BuildLightBeam("LightBeam_SouthDoor", rootGo.transform, new Vector3(0.1f, 1.2f, -1.8f), Quaternion.Euler(38f, 15f, 0f), new Vector3(1.7f, 3.6f, 1f), mats.lightBeam);
+            BuildLightBeam("LightBeam_Courtyard_1", parent, new Vector3(-3.8f, 3.2f, -5.8f), Quaternion.Euler(34f, -42f, 0f), new Vector3(3.8f, 7.2f, 1f), mats.lightBeam);
+            BuildLightBeam("LightBeam_Courtyard_2", parent, new Vector3(4.5f, 3.6f, -6.5f), Quaternion.Euler(34f, -42f, 0f), new Vector3(3.2f, 7.6f, 1f), mats.lightBeam);
 
             layer.southUpperWallRenderers = new[] { southUL, southUR, southTop };
             layer.roofRenderers = new[] { roofLow, roofMid, roofRidge };
@@ -429,9 +455,9 @@ namespace Xianxia.Editor
             pl.shadows = LightShadows.Soft;
             lightGo.AddComponent<FurnaceLightFlicker>();
 
-            MakeBox("HerbCabinet", pavilion, new Vector3(-2.65f, 0.95f, 2.55f), new Vector3(1.8f, 1.9f, 0.7f), mats.wood);
-            MakeBox("StorageCrate_A", pavilion, new Vector3(2.85f, 0.45f, 2.4f), new Vector3(0.9f, 0.9f, 0.9f), mats.wood);
-            MakeBox("StorageCrate_B", pavilion, new Vector3(2.15f, 0.35f, 2.55f), new Vector3(0.65f, 0.7f, 0.65f), mats.wood);
+            MakeBox("HerbCabinet", pavilion, new Vector3(-2.65f, 0.95f, 2.55f), new Vector3(1.8f, 1.9f, 0.7f), mats.herbCabinet);
+            MakeBox("StorageCrate_A", pavilion, new Vector3(2.85f, 0.45f, 2.4f), new Vector3(0.9f, 0.9f, 0.9f), mats.crate);
+            MakeBox("StorageCrate_B", pavilion, new Vector3(2.15f, 0.35f, 2.55f), new Vector3(0.65f, 0.7f, 0.65f), mats.crate);
             return furnace.transform;
         }
 

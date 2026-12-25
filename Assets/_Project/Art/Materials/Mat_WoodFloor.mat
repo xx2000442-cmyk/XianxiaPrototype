@@ -34,7 +34,10 @@ Material:
     - _Cutoff: 0.5
     - _ExteriorDimStrength: 0
     - _Metallic: 0
-    - _Smoothness: 0.68
+    - _PixelSpecularPower: 26
+    - _PixelSpecularSteps: 3
+    - _PixelSpecularStrength: 0.85
+    - _Smoothness: 0.72
     - _UseDitherCutaway: 0
     - _UseSharpBilinear: 1
     m_Colors:

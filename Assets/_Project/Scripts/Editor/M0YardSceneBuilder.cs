@@ -34,10 +34,10 @@ namespace Xianxia.Editor
             Light sun = SetupLightingAndEnvironment();
 
             Transform envRoot = new GameObject("Environment").transform;
-            Terrain terrain = BuildCliffAndDistantMountains(envRoot, mats.stone);
-            FluidWindFieldController windCtrl = M3InkFoliageBuilder.BuildAll(envRoot, terrain, mats.wallCap);
+            InfiniteTerrainManager infTerrain = BuildCliffAndDistantMountains(envRoot, mats.stone);
+            FluidWindFieldController windCtrl = M3InkFoliageBuilder.BuildAll(envRoot, null, mats.wallCap);
             Light[] scenicLights = M0LandmarkPropsBuilder.BuildAll(
-                envRoot, terrain, mats.stone, mats.wood, mats.wallCap,
+                envRoot, null, mats.stone, mats.wood, mats.wallCap,
                 mats.wallPlaster, mats.roof, mats.emissiveCore, mats.bambooPole);
 
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
@@ -74,14 +74,23 @@ namespace Xianxia.Editor
             playerRefs.controller.cameraRig = rigRefs.rig;
             playerRefs.controller.furnaceTarget = props.furnace;
             if (windCtrl != null) { windCtrl.followTarget = playerRefs.root; windCtrl.cultivator = playerRefs.controller; }
-            var drakeCtrl = SpawnHexapodDrake(envRoot, terrain, playerRefs.root, playerRefs.controller, windCtrl);
+            var drakeCtrl = SpawnHexapodDrake(envRoot, null, playerRefs.root, playerRefs.controller, windCtrl);
             WireFlightAudioAndSlash(playerRefs.root.gameObject, playerRefs.controller, rigRefs.rig, windCtrl, drakeCtrl);
             ReflectionProbe courtyardProbe = M0PipelineConfigurator.BuildSceneProbes(pavilion.root);
             BuildWeatherSystem(envRoot, windCtrl, lightingCtrl, rigRefs.rig, rigRefs.weatherVol, courtyardProbe, playerRefs.root);
             if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
 
             IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs.rig, rigRefs.globals, playerRefs.controller, props.furnace);
-            M1AlchemySceneBuilder.Build(envRoot, terrain, props.furnace, playerRefs.controller, mats.stone);
+            M1AlchemySceneBuilder.Build(envRoot, null, props.furnace, playerRefs.controller, mats.stone);
+            if (infTerrain != null)
+            {
+                infTerrain.followTarget = playerRefs.root;
+                infTerrain.cameraRig = rigRefs.rig;
+                infTerrain.velvetGrass = Object.FindAnyObjectByType<VelvetGrassFieldRenderer>();
+                infTerrain.fluidWind = windCtrl;
+                var hud = Object.FindAnyObjectByType<AlchemyHudView>();
+                if (hud != null) hud.infiniteTerrain = infTerrain;
+            }
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -392,9 +401,9 @@ namespace Xianxia.Editor
             return comp;
         }
 
-        private static Terrain BuildCliffAndDistantMountains(Transform parent, Material stone)
+        private static InfiniteTerrainManager BuildCliffAndDistantMountains(Transform parent, Material stone)
         {
-            Terrain terrain = M0TerrainBuilder.BuildTerrain(parent);
+            InfiniteTerrainManager mgr = M0TerrainBuilder.BuildInfiniteTerrain(parent);
 
             GameObject yard = GameObject.CreatePrimitive(PrimitiveType.Cube);
             yard.name = "CliffTerrace_30x24";
@@ -402,7 +411,7 @@ namespace Xianxia.Editor
             yard.transform.position = new Vector3(0f, -0.35f, 0f);
             yard.transform.localScale = new Vector3(30f, 0.7f, 24f);
             yard.GetComponent<Renderer>().sharedMaterial = stone;
-            return terrain;
+            return mgr;
         }
 
         private static void BuildBambooClusters(Transform parent, Material leafMat, Material poleMat, Material nodeMat, Terrain terrain)

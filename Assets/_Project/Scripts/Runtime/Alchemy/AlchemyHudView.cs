@@ -15,6 +15,7 @@ namespace Xianxia.Runtime
         public AlchemyFurnaceStation furnace;
         public SpatialLightingController lighting;
         public XianxiaWeatherSystem weather;
+        public InfiniteTerrainManager infiniteTerrain;
         public Transform CanvasRoot { get; private set; }
 
         private Font _font;
@@ -46,6 +47,7 @@ namespace Xianxia.Runtime
         {
             if (lighting == null) lighting = FindAnyObjectByType<SpatialLightingController>();
             if (weather == null) weather = FindAnyObjectByType<XianxiaWeatherSystem>();
+            if (infiniteTerrain == null) infiniteTerrain = FindAnyObjectByType<InfiniteTerrainManager>();
         }
 
         private void EnsureEventSystem()
@@ -142,18 +144,19 @@ namespace Xianxia.Runtime
             if (_controlsText != null)
             {
                 var ctrl = interactor != null ? interactor.cultivator : null;
+                string bLabel = infiniteTerrain != null ? $"{infiniteTerrain.CurrentBiomeLabel}({infiniteTerrain.CurrentLogicalChunk.x},{infiniteTerrain.CurrentLogicalChunk.y})" : "灵草青原(0,0)";
                 string next;
                 if (ctrl != null && ctrl.IsFlying)
                 {
                     float spd = ctrl.CurrentVelocity.magnitude;
-                    next = $"御剑飞行 · 高度 {ctrl.FlightAltitudeAboveGround:0.0}m · 速度 {spd:0.0}m/s  |  Space/Ctrl 升降  |  Shift 疾行  |  K/右键 剑气劈浪  |  Tab 降落";
+                    next = $"御剑 · {bLabel} · 高 {ctrl.FlightAltitudeAboveGround:0.0}m · 速 {spd:0.0}m/s  |  Space/Ctrl 升降  |  Shift 疾行  |  K 剑气  |  Tab 降落";
                 }
                 else
                 {
                     string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
                     string wLabel = weather != null ? weather.CurrentWeatherLabel : "晴朗";
                     _lastTimeLabel = label;
-                    next = $"{label}·{wLabel}（T时辰/R天气）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  O 四季  |  K 剑气  |  L 风场  |  H 翼龙";
+                    next = $"{bLabel} · {label}·{wLabel}（T/R）  |  V 视角  |  Tab 御剑  |  G 服丹  |  O 四季  |  K 剑气  |  L 风场  |  H 翼龙";
                 }
                 if (next != _lastCtrlText) { _lastCtrlText = next; _controlsText.text = next; }
             }

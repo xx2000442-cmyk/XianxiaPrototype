@@ -20,7 +20,6 @@ namespace Xianxia.Editor
 
             BuildSpiritSpringPond(root, stoneMat, capMat, plasterMat, bambooPoleMat);
             BuildCloudSea(root);
-            M0DistantVistaBuilder.BuildAll(root);
             BuildCourtyardGateAndCurbs(root, stoneMat, capMat, emissiveMat, lights);
             BuildSouthWestTrailAndDeck(root, terrain, stoneMat, woodMat, capMat, emissiveMat, lights);
             BuildEastTrestleAndPavilion(root, terrain, stoneMat, woodMat, capMat, roofMat, emissiveMat, lights);
@@ -113,9 +112,7 @@ namespace Xianxia.Editor
             wispMat.SetFloat("_NoiseScale", 0.023f);
             EditorUtility.SetDirty(wispMat);
 
-            CreateCloudLayer("CloudSea_AbyssBase", parent, new Vector3(0f, -15.5f, -55f), new Vector3(620f, 620f, 1f), sheet, abyssMat);
-            CreateCloudLayer("CloudSea_MidBillow", parent, new Vector3(0f, -10.5f, -45f), new Vector3(520f, 520f, 1f), sheet, midMat);
-            CreateCloudLayer("CloudSea_HighWisps", parent, new Vector3(0f, -5.2f, -42f), new Vector3(420f, 420f, 1f), sheet, wispMat);
+            CreateCloudLayer("CloudSea_AbyssBase", parent, new Vector3(0f, -28.0f, 0f), new Vector3(920f, 920f, 1f), sheet, abyssMat);
         }
 
         private static void CreateCloudLayer(string name, Transform parent, Vector3 pos, Vector3 scale, Mesh mesh, Material mat)

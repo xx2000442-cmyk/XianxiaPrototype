@@ -146,7 +146,7 @@ namespace Xianxia.Runtime
                 float groundY = SampleGroundHeight(transform.position);
                 float minY = groundY + 1.4f;
                 if (_flightTargetY < minY) _flightTargetY = Mathf.Lerp(_flightTargetY, minY, 1f - Mathf.Exp(-8f * dt));
-                _flightTargetY = Mathf.Clamp(_flightTargetY, -24f, 62f);
+                _flightTargetY = Mathf.Clamp(_flightTargetY, -24f, 180f);
                 FlightAltitudeAboveGround = Mathf.Max(0f, transform.position.y - groundY);
                 float targetY = _flightTargetY + Mathf.Sin(Time.time * 2.4f) * 0.10f;
                 velocity.y = Mathf.Clamp((targetY - transform.position.y) * 6.0f, -18f, 18f);
@@ -166,9 +166,14 @@ namespace Xianxia.Runtime
         private static float SampleGroundHeight(Vector3 pos)
         {
             float groundY = 0f;
-            if (Terrain.activeTerrain != null)
+            Vector3 logOffset = InfiniteTerrainManager.CurrentOriginOffsetVector;
+            if (InfiniteTerrainManager.Active != null)
+                groundY = InfiniteTerrainManager.SampleRenderHeight(pos.x, pos.z);
+            else if (Terrain.activeTerrain != null)
                 groundY = Terrain.activeTerrain.SampleHeight(pos) + Terrain.activeTerrain.transform.position.y;
-            if (Mathf.Abs(pos.x) <= 9.2f && Mathf.Abs(pos.z) <= 9.2f)
+            float lx = pos.x + logOffset.x;
+            float lz = pos.z + logOffset.z;
+            if (Mathf.Abs(lx) <= 15.2f && Mathf.Abs(lz) <= 12.2f)
                 groundY = Mathf.Max(groundY, 0f);
             return groundY;
         }

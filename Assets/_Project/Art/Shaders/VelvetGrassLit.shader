@@ -164,7 +164,7 @@ Shader "Xianxia/URP/VelvetGrassLit"
             half4 frag(Varyings input) : SV_Target
             {
                 float cloudSun = 1.0;
-                half3 albedo = SampleMeadowBladeAlbedo(input.rootWS.xz, input.height01, input.bladeSeed, input.gustWave, _Time.y, cloudSun);
+                half3 albedo = SampleMeadowBladeAlbedo(input.rootWS.xz + _WorldOriginOffset.xz, input.height01, input.bladeSeed, input.gustWave, _Time.y, cloudSun);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS, false);
                 Light mainLight = GetMainLight(shadowCoord, true, false);

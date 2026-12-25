@@ -19,6 +19,7 @@ float _WeatherRainIntensity;
 float _WeatherWetness;
 float _WeatherLightningFlash;
 float _WeatherActive;
+float4 _WorldOriginOffset;
 
 float MeadowHash21(float2 p)
 {
@@ -27,16 +28,34 @@ float MeadowHash21(float2 p)
     return frac(p.x * p.y);
 }
 
+float2 MeadowGrad2(float2 i)
+{
+    float a = MeadowHash21(i) * 6.2831853;
+    return float2(cos(a), sin(a));
+}
+
 float MeadowNoise(float2 p)
 {
     float2 i = floor(p);
-    float2 f = frac(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = MeadowHash21(i);
-    float b = MeadowHash21(i + float2(1.0, 0.0));
-    float c = MeadowHash21(i + float2(0.0, 1.0));
-    float d = MeadowHash21(i + float2(1.0, 1.0));
-    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+    float2 f = p - i;
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float n00 = dot(MeadowGrad2(i), f);
+    float n10 = dot(MeadowGrad2(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float n01 = dot(MeadowGrad2(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float n11 = dot(MeadowGrad2(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    float v = lerp(lerp(n00, n10, u.x), lerp(n01, n11, u.x), u.y);
+    return saturate(v * 0.72 + 0.5);
+}
+
+float MeadowFbmRotated(float2 p)
+{
+    static const float2x2 rot = float2x2(0.8, -0.6, 0.6, 0.8);
+    float v = 0.0;
+    float a = 0.52;
+    v += MeadowNoise(p) * a; p = mul(rot, p) * 2.03 + float2(7.1, -3.4); a *= 0.5;
+    v += MeadowNoise(p) * a; p = mul(rot, p) * 2.05 + float2(-4.3, 8.7); a *= 0.5;
+    v += MeadowNoise(p) * a;
+    return v / 0.91;
 }
 
 void GetMeadowColors(
@@ -76,8 +95,7 @@ float SampleUnifiedCloudCoverage(float2 worldXZ, float cloudScale)
     float2 scroll = _WeatherActive > 0.5 ? _WeatherCloudScrollXZ.xy : float2(0.0, 0.0);
     float cov = _WeatherActive > 0.5 ? saturate(_WeatherCloudScrollXZ.z) : 0.42;
     float2 uv1 = (worldXZ - scroll) * cloudScale;
-    float2 uv2 = (worldXZ - scroll * 0.72) * (cloudScale * 2.15) + float2(7.3, -4.1);
-    float fbm = MeadowNoise(uv1) * 0.68 + MeadowNoise(uv2) * 0.32;
+    float fbm = MeadowFbmRotated(uv1);
     float lo = lerp(0.66, 0.14, cov);
     float hi = lerp(0.92, 0.56, cov);
     return smoothstep(lo, hi, fbm);
@@ -90,8 +108,7 @@ float SampleMeadowCloudSun(float2 worldXZ, float timeSec, float2 cloudVel, float
         return 1.0 - SampleUnifiedCloudCoverage(worldXZ, cloudScale);
     }
     float2 uv1 = (worldXZ - cloudVel * timeSec) * cloudScale;
-    float2 uv2 = (worldXZ - cloudVel * timeSec * 0.72) * (cloudScale * 2.15) + float2(7.3, -4.1);
-    float fbm = MeadowNoise(uv1) * 0.68 + MeadowNoise(uv2) * 0.32;
+    float fbm = MeadowFbmRotated(uv1);
     return smoothstep(0.28, 0.74, fbm);
 }
 
@@ -102,8 +119,8 @@ half3 SampleMeadowGroundAlbedo(float2 worldXZ, float timeSec, out float outCloud
     GetMeadowColors(rootCol, midCol, patchCol, tipCol, cloudCol, waveCol, cloudVel, cloudScale, cloudStr);
     outCloudSun = SampleMeadowCloudSun(worldXZ, timeSec, cloudVel, cloudScale);
 
-    float macro = MeadowNoise(worldXZ * 0.032 + float2(2.1, 5.4));
-    float fine = MeadowNoise(worldXZ * 0.13 - float2(1.7, 3.2));
+    float macro = MeadowFbmRotated(worldXZ * 0.024 + float2(2.1, 5.4));
+    float fine = MeadowFbmRotated(worldXZ * 0.095 - float2(1.7, 3.2));
     half3 baseCol = lerp(rootCol, midCol, smoothstep(0.18, 0.66, fine));
     baseCol = lerp(baseCol, patchCol, smoothstep(0.40, 0.85, macro) * 0.78);
     return lerp(cloudCol, baseCol, lerp(1.0 - cloudStr, 1.0, outCloudSun));

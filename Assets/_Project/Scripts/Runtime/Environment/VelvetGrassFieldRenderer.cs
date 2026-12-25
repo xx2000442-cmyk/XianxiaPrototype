@@ -37,6 +37,12 @@ namespace Xianxia.Runtime
         private readonly Plane[] _planes = new Plane[6];
         private readonly Vector4[] _planeVecs = new Vector4[6];
         private readonly uint[] _argsInit = new uint[5];
+        private Vector2 _maskCenterXZ;
+        private Vector4 _maskBounds; // xy = originXZ, zw = invSizeXZ
+        private bool _maskValid;
+        private const float RollingMaskSize = 160f;
+
+        public void ForceInvalidateMask() => _maskValid = false;
 
         private void OnEnable()
         {
@@ -60,13 +66,25 @@ namespace Xianxia.Runtime
 
         public void RenderForCamera(Camera cam)
         {
-            if (cam == null || scatterCompute == null || patchMesh == null || grassMaterial == null || terrain == null) return;
+            if (cam == null || scatterCompute == null || patchMesh == null || grassMaterial == null) return;
+            if (terrain == null && InfiniteTerrainManager.Active == null) return;
             if (!EnsureBuffers()) return;
-            if (_heightMaskTex == null) BakeHeightMask();
 
-            Vector3 tPos = terrain.transform.position;
-            Vector3 tSize = terrain.terrainData.size;
             Vector3 camPos = cam.transform.position;
+            if (terrain == null)
+            {
+                Vector2 cXZ = new Vector2(camPos.x, camPos.z);
+                if (!_maskValid || _heightMaskTex == null || (cXZ - _maskCenterXZ).sqrMagnitude > 28f * 28f)
+                    BakeRollingProceduralMask(cXZ);
+            }
+            else if (!_maskValid || _heightMaskTex == null)
+            {
+                BakeHeightMask();
+            }
+
+            Vector3 tPos = terrain != null ? terrain.transform.position : Vector3.zero;
+            Vector3 tSize = terrain != null ? terrain.terrainData.size : new Vector3(RollingMaskSize, 120f, RollingMaskSize);
+            Vector4 boundsVec = terrain != null ? new Vector4(tPos.x, tPos.z, 1f / tSize.x, 1f / tSize.z) : _maskBounds;
 
             GeometryUtility.CalculateFrustumPlanes(cam, _planes);
             for (int i = 0; i < 6; i++)
@@ -80,7 +98,7 @@ namespace Xianxia.Runtime
             scatterCompute.SetInt("_GridRes", gridRes);
             scatterCompute.SetInts("_OriginCell", originX, originZ);
             scatterCompute.SetFloat("_CellSize", cellSize);
-            scatterCompute.SetVector("_TerrainBounds", new Vector4(tPos.x, tPos.z, 1f / tSize.x, 1f / tSize.z));
+            scatterCompute.SetVector("_TerrainBounds", boundsVec);
             scatterCompute.SetVector("_CameraPos", camPos);
             scatterCompute.SetVectorArray("_FrustumPlanes", _planeVecs);
             scatterCompute.SetFloat("_MaxDist", maxDistance);
@@ -172,13 +190,60 @@ namespace Xianxia.Runtime
                 }
             }
             _heightMaskTex.SetPixels(pixels);
-            _heightMaskTex.Apply(false, true);
+            _heightMaskTex.Apply(false, false);
+            _maskValid = true;
+        }
+
+        private void BakeRollingProceduralMask(Vector2 centerXZ)
+        {
+            var mgr = InfiniteTerrainManager.Active;
+            if (mgr == null) return;
+            if (_heightMaskTex == null)
+            {
+                _heightMaskTex = new Texture2D(HeightMaskRes, HeightMaskRes, TextureFormat.RGHalf, false, true)
+                {
+                    name = "MeadowHeightMaskTex",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+            }
+            float half = RollingMaskSize * 0.5f;
+            float ox = centerXZ.x - half, oz = centerXZ.y - half;
+            _maskCenterXZ = centerXZ;
+            _maskBounds = new Vector4(ox, oz, 1f / RollingMaskSize, 1f / RollingMaskSize);
+
+            var cfg = mgr.config;
+            Vector3 logOff = InfiniteTerrainManager.CurrentOriginOffsetVector;
+            var pixels = new Color[HeightMaskRes * HeightMaskRes];
+            float inv = 1f / (HeightMaskRes - 1);
+            for (int iz = 0; iz < HeightMaskRes; iz++)
+            {
+                float rz = oz + iz * inv * RollingMaskSize;
+                double lz = rz + logOff.z;
+                for (int ix = 0; ix < HeightMaskRes; ix++)
+                {
+                    float rx = ox + ix * inv * RollingMaskSize;
+                    double lx = rx + logOff.x;
+                    var s = Xianxia.Core.XianxiaWorldGen.Evaluate(lx, lz, in cfg);
+                    Xianxia.Core.XianxiaWorldGen.EvaluateNormal(lx, lz, in cfg, 1.2f, out _, out float ny, out _);
+                    float mask = Mathf.Clamp01(s.wMeadow + s.wBamboo * 0.65f);
+                    if (ny < 0.78f || s.pathMask > 0.25f) mask = 0f;
+                    else mask *= Mathf.SmoothStep(0.78f, 0.90f, ny) * (1f - Mathf.SmoothStep(0.10f, 0.28f, s.pathMask));
+                    if (System.Math.Abs(lx) < 15.6 && System.Math.Abs(lz) < 12.6) mask = 0f;
+                    pixels[iz * HeightMaskRes + ix] = new Color(s.height, mask, 0f, 1f);
+                }
+            }
+            _heightMaskTex.SetPixels(pixels);
+            _heightMaskTex.Apply(false, false);
+            _maskValid = true;
         }
 
         private void ReleaseAll()
         {
             _visibleBuffer?.Release(); _visibleBuffer = null;
             _argsBuffer?.Release(); _argsBuffer = null;
+            _maskValid = false;
             if (_heightMaskTex != null)
             {
                 if (Application.isPlaying) Destroy(_heightMaskTex); else DestroyImmediate(_heightMaskTex);

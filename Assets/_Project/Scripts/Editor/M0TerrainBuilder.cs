@@ -2,6 +2,8 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Xianxia.Core;
+using Xianxia.Runtime;
 
 namespace Xianxia.Editor
 {
@@ -78,10 +80,41 @@ namespace Xianxia.Editor
             return terrain;
         }
 
+        public static InfiniteTerrainManager BuildInfiniteTerrain(Transform parent)
+        {
+            Directory.CreateDirectory(TerrainDir);
+            Texture2D pathTex = LoadInkTile("ink_ground_path.png") ?? EnsureWhiteboxSwatch("Tex_WhiteboxPath.png", new Color(0.76f, 0.74f, 0.69f, 1f));
+
+            string matPath = TerrainDir + "/Mat_InfiniteBiomeTerrain.mat";
+            Shader sh = Shader.Find("Xianxia/URP/InfiniteBiomeTerrain");
+            if (sh == null) throw new System.Exception("Missing shader Xianxia/URP/InfiniteBiomeTerrain");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); }
+            else mat.shader = sh;
+            mat.SetTexture("_PathMap", pathTex);
+            mat.SetFloat("_Smoothness", 0.08f);
+            mat.SetFloat("_ExteriorDimStrength", 1.0f);
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+
+            GameObject go = new GameObject("InfiniteTerrainManager");
+            go.transform.SetParent(parent, false);
+            var mgr = go.AddComponent<InfiniteTerrainManager>();
+            mgr.config = WorldGenConfig.Default;
+            mgr.terrainMaterial = mat;
+            mgr.worldRoot = parent;
+            mgr.chunkSize = 64f;
+            mgr.viewRadiusChunks = 11;
+            mgr.colliderRadiusChunks = 3;
+            mgr.BuildImmediateAround(Vector3.zero, 9);
+            return mgr;
+        }
+
         public static float SampleWorldHeight(Terrain terrain, float worldX, float worldZ)
         {
-            if (terrain == null) return 0f;
-            return terrain.SampleHeight(new Vector3(worldX, 0f, worldZ)) + terrain.transform.position.y;
+            if (terrain != null)
+                return terrain.SampleHeight(new Vector3(worldX, 0f, worldZ)) + terrain.transform.position.y;
+            return XianxiaWorldGen.EvaluateHeight(worldX, worldZ, WorldGenConfig.Default);
         }
 
         private static void BuildHeights(TerrainData data)

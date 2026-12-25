@@ -278,10 +278,11 @@ namespace Xianxia.Runtime
                     if (_rainBuf == null || _rainBuf.Length < max) _rainBuf = new ParticleSystem.Particle[max];
                     int n = rainParticles.GetParticles(_rainBuf);
                     bool changed = false;
+                    Vector3 logOff = InfiniteTerrainManager.CurrentOriginOffsetVector;
                     for (int i = 0; i < n; i++)
                     {
                         Vector3 p = _rainBuf[i].position;
-                        if (Mathf.Abs(p.x) < roofDryHalfExtents.x && Mathf.Abs(p.z) < roofDryHalfExtents.y && p.y < 7.5f)
+                        if (Mathf.Abs(p.x + logOff.x) < roofDryHalfExtents.x && Mathf.Abs(p.z + logOff.z) < roofDryHalfExtents.y && p.y < 7.5f)
                         { _rainBuf[i].remainingLifetime = 0f; changed = true; }
                     }
                     if (changed) rainParticles.SetParticles(_rainBuf, n);

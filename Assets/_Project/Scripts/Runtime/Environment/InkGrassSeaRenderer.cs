@@ -33,28 +33,42 @@ namespace Xianxia.Runtime
         private void Update()
         {
             if (data == null) return;
-            DrawGroup(data.grassMatrices, grassMesh, grassMat);
-            DrawGroup(data.flowerMatrices, grassMesh, flowerMat);
-            DrawGroup(data.reedMatrices, reedMesh != null ? reedMesh : grassMesh, reedMat);
-            DrawGroup(data.shrubMatrices, grassMesh, shrubMat);
+            Vector3 offset = transform.position;
+            if (offset.sqrMagnitude > 240f * 240f) return;
+            DrawGroup(data.grassMatrices, grassMesh, grassMat, offset);
+            DrawGroup(data.flowerMatrices, grassMesh, flowerMat, offset);
+            DrawGroup(data.reedMatrices, reedMesh != null ? reedMesh : grassMesh, reedMat, offset);
+            DrawGroup(data.shrubMatrices, grassMesh, shrubMat, offset);
         }
 
-        private void DrawGroup(Matrix4x4[] matrices, Mesh mesh, Material mat)
+        private void DrawGroup(Matrix4x4[] matrices, Mesh mesh, Material mat, Vector3 offset)
         {
             if (matrices == null || matrices.Length == 0 || mesh == null || mat == null) return;
+            Bounds wb = data.worldBounds;
+            wb.center += offset;
             var rp = new RenderParams(mat)
             {
-                worldBounds = data.worldBounds,
+                worldBounds = wb,
                 shadowCastingMode = castShadows,
                 receiveShadows = receiveShadows,
                 layer = gameObject.layer
             };
 
+            bool shifted = offset.sqrMagnitude > 1e-4f;
             int total = matrices.Length;
-            for (int offset = 0; offset < total; offset += BatchLimit)
+            for (int offsetIdx = 0; offsetIdx < total; offsetIdx += BatchLimit)
             {
-                int count = Mathf.Min(BatchLimit, total - offset);
-                Array.Copy(matrices, offset, _chunk, 0, count);
+                int count = Mathf.Min(BatchLimit, total - offsetIdx);
+                Array.Copy(matrices, offsetIdx, _chunk, 0, count);
+                if (shifted)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        _chunk[i].m03 += offset.x;
+                        _chunk[i].m13 += offset.y;
+                        _chunk[i].m23 += offset.z;
+                    }
+                }
                 Graphics.RenderMeshInstanced(rp, mesh, 0, _chunk, count);
             }
         }

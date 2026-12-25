@@ -169,7 +169,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 float theta = maxAngle * pow(t, 1.32);
                 float arcHoriz = (theta > 1e-3) ? (h * (1.0 - cos(theta)) / theta) : (0.5 * h * theta);
                 float arcVert = (theta > 1e-3) ? (h * sin(theta) / theta) : (h * (1.0 - theta * theta * 0.1666667));
-                float flutterPhase = timeSec * (4.5 + bendMag * 4.2) + dot(rootWS.xz, float2(1.73, 2.41));
+                float flutterPhase = timeSec * 5.2 + dot(rootWS.xz, float2(1.73, 2.41));
                 float flutterAmp = _TipFlutterStrength * (0.25 + bendMag * 0.65 + length(fluid.zw) * 0.25) * pow(t, 2.2);
                 float2 perpDir = float2(-bendDir.y, bendDir.x);
                 float2 flutterXZ = (bendDir * sin(flutterPhase) + perpDir * cos(flutterPhase * 1.31) * 0.55) * flutterAmp;

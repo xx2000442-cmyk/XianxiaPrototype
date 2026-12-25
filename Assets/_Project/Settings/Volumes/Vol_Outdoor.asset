@@ -169,46 +169,46 @@ MonoBehaviour:
     m_Value: 1
   density:
     m_OverrideState: 1
-    m_Value: 0.0075
+    m_Value: 0.0014
   heightFogDensity:
     m_OverrideState: 1
-    m_Value: 0.032
+    m_Value: 0.026
   baseHeight:
     m_OverrideState: 1
-    m_Value: -6
+    m_Value: -10
   heightFalloff:
     m_OverrideState: 1
-    m_Value: 0.12
+    m_Value: 0.18
   maxDistance:
     m_OverrideState: 1
-    m_Value: 115
+    m_Value: 165
   stepCount:
     m_OverrideState: 1
-    m_Value: 40
+    m_Value: 44
   anisotropy:
     m_OverrideState: 1
-    m_Value: 0.72
+    m_Value: 0.74
   sunScatterIntensity:
     m_OverrideState: 1
-    m_Value: 1.45
+    m_Value: 1.38
   ambientScatterIntensity:
     m_OverrideState: 1
-    m_Value: 0.28
+    m_Value: 0.16
   fogTint:
     m_OverrideState: 1
-    m_Value: {r: 0.92, g: 0.96, b: 1, a: 1}
+    m_Value: {r: 0.86, g: 0.94, b: 1, a: 1}
   noiseStrength:
     m_OverrideState: 1
-    m_Value: 0.38
+    m_Value: 0.36
   noiseScale:
     m_OverrideState: 1
     m_Value: 0.045
   localLightScatter:
     m_OverrideState: 1
-    m_Value: 0.6
+    m_Value: 0.58
   maxFogOpacity:
     m_OverrideState: 1
-    m_Value: 0.68
+    m_Value: 0.4
 --- !u!114 &-4006130907233592049
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -318,13 +318,13 @@ MonoBehaviour:
     m_Value: 0
   focusDistance:
     m_OverrideState: 1
-    m_Value: 5
+    m_Value: 5.4
   aperture:
     m_OverrideState: 1
-    m_Value: 5.6
+    m_Value: 3.4
   focalLength:
     m_OverrideState: 1
-    m_Value: 35
+    m_Value: 52
   bladeCount:
     m_OverrideState: 0
     m_Value: 5

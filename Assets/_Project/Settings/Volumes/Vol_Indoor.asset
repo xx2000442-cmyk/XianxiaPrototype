@@ -226,7 +226,7 @@ MonoBehaviour:
     m_Value: 0.14
   fogTint:
     m_OverrideState: 1
-    m_Value: {r: 0.92, g: 0.96, b: 1, a: 1}
+    m_Value: {r: 0.86, g: 0.94, b: 1, a: 1}
   noiseStrength:
     m_OverrideState: 1
     m_Value: 0.28

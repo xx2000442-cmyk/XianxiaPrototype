@@ -242,7 +242,7 @@ namespace Xianxia.Editor
             vol.anisotropy.overrideState = true; vol.anisotropy.value = anisotropy;
             vol.sunScatterIntensity.overrideState = true; vol.sunScatterIntensity.value = sunScatter;
             vol.ambientScatterIntensity.overrideState = true; vol.ambientScatterIntensity.value = ambientScatter;
-            vol.fogTint.overrideState = true; vol.fogTint.value = new Color(0.92f, 0.96f, 1.0f, 1f);
+            vol.fogTint.overrideState = true; vol.fogTint.value = new Color(0.86f, 0.94f, 1.0f, 1f);
             vol.noiseStrength.overrideState = true; vol.noiseStrength.value = noiseStrength;
             vol.noiseScale.overrideState = true; vol.noiseScale.value = 0.045f;
             vol.localLightScatter.overrideState = true; vol.localLightScatter.value = localScatter;

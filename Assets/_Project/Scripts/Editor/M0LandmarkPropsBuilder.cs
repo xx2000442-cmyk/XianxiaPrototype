@@ -20,6 +20,7 @@ namespace Xianxia.Editor
 
             BuildSpiritSpringPond(root, stoneMat, capMat, plasterMat, bambooPoleMat);
             BuildCloudSea(root);
+            M0DistantVistaBuilder.BuildAll(root);
             BuildCourtyardGateAndCurbs(root, stoneMat, capMat, emissiveMat, lights);
             BuildSouthWestTrailAndDeck(root, terrain, stoneMat, woodMat, capMat, emissiveMat, lights);
             BuildEastTrestleAndPavilion(root, terrain, stoneMat, woodMat, capMat, roofMat, emissiveMat, lights);
@@ -83,34 +84,49 @@ namespace Xianxia.Editor
 
         private static void BuildCloudSea(Transform parent)
         {
-            var upperMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaUpper.mat", "Xianxia/URP/CloudSeaMist");
-            upperMat.SetFloat("_Opacity", 0.46f);
-            upperMat.SetVector("_DriftSpeed", new Vector4(0.008f, 0.003f, 0f, 0f));
-            upperMat.SetFloat("_SoftDepth", 6.5f);
-            upperMat.SetFloat("_NoiseScale", 0.022f);
-            EditorUtility.SetDirty(upperMat);
+            var sheet = M0DistantVistaBuilder.EnsureCloudSheetMesh();
 
-            var lowerMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaLower.mat", "Xianxia/URP/CloudSeaMist");
-            lowerMat.SetFloat("_Opacity", 0.80f);
-            lowerMat.SetVector("_DriftSpeed", new Vector4(-0.005f, 0.002f, 0f, 0f));
-            lowerMat.SetFloat("_SoftDepth", 9.0f);
-            lowerMat.SetFloat("_NoiseScale", 0.015f);
-            EditorUtility.SetDirty(lowerMat);
+            var abyssMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaAbyss.mat", "Xianxia/URP/CloudSeaMist");
+            abyssMat.SetFloat("_Opacity", 0.90f);
+            abyssMat.SetFloat("_BaseFill", 0.72f);
+            abyssMat.SetFloat("_WaveAmp", 2.4f);
+            abyssMat.SetVector("_DriftSpeed", new Vector4(-0.005f, 0.002f, 0f, 0f));
+            abyssMat.SetFloat("_SoftDepth", 11.0f);
+            abyssMat.SetFloat("_NoiseScale", 0.011f);
+            EditorUtility.SetDirty(abyssMat);
 
-            CreateCloudLayer("CloudSea_Upper", parent, new Vector3(0f, -11.5f, -40f), new Vector3(260f, 220f, 1f), upperMat);
-            CreateCloudLayer("CloudSea_Lower", parent, new Vector3(0f, -16.5f, -40f), new Vector3(280f, 240f, 1f), lowerMat);
+            var midMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaMid.mat", "Xianxia/URP/CloudSeaMist");
+            midMat.SetFloat("_Opacity", 0.66f);
+            midMat.SetFloat("_BaseFill", 0.14f);
+            midMat.SetFloat("_WaveAmp", 1.8f);
+            midMat.SetVector("_DriftSpeed", new Vector4(0.010f, 0.004f, 0f, 0f));
+            midMat.SetFloat("_SoftDepth", 8.5f);
+            midMat.SetFloat("_NoiseScale", 0.016f);
+            EditorUtility.SetDirty(midMat);
+
+            var wispMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaHighWisps.mat", "Xianxia/URP/CloudSeaMist");
+            wispMat.SetFloat("_Opacity", 0.34f);
+            wispMat.SetFloat("_BaseFill", 0.0f);
+            wispMat.SetFloat("_WaveAmp", 1.1f);
+            wispMat.SetVector("_DriftSpeed", new Vector4(0.016f, -0.006f, 0f, 0f));
+            wispMat.SetFloat("_SoftDepth", 6.0f);
+            wispMat.SetFloat("_NoiseScale", 0.023f);
+            EditorUtility.SetDirty(wispMat);
+
+            CreateCloudLayer("CloudSea_AbyssBase", parent, new Vector3(0f, -18.5f, -55f), new Vector3(620f, 620f, 1f), sheet, abyssMat);
+            CreateCloudLayer("CloudSea_MidBillow", parent, new Vector3(0f, -12.0f, -45f), new Vector3(520f, 520f, 1f), sheet, midMat);
+            CreateCloudLayer("CloudSea_HighWisps", parent, new Vector3(0f, -5.8f, -42f), new Vector3(420f, 420f, 1f), sheet, wispMat);
         }
 
-        private static void CreateCloudLayer(string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)
+        private static void CreateCloudLayer(string name, Transform parent, Vector3 pos, Vector3 scale, Mesh mesh, Material mat)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = name;
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             go.transform.localScale = scale;
-            Object.DestroyImmediate(go.GetComponent<Collider>());
-            var r = go.GetComponent<Renderer>();
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;

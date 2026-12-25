@@ -68,10 +68,10 @@ namespace Xianxia.Runtime
                     outdoorSun = 1.55f, indoorSun = 1.05f,
                     outSky = new Color(0.54f, 0.42f, 0.48f), outEq = new Color(0.68f, 0.48f, 0.39f), outGnd = new Color(0.32f, 0.25f, 0.22f),
                     inSky = new Color(0.38f, 0.30f, 0.36f), inEq = new Color(0.46f, 0.36f, 0.32f), inGnd = new Color(0.24f, 0.19f, 0.17f),
-                    outFog = new Color(0.76f, 0.54f, 0.42f), inFog = new Color(0.56f, 0.42f, 0.36f),
-                    outFogDensity = 0.0046f, inFogDensity = 0.0046f,
-                    skyTint = new Color(0.58f, 0.40f, 0.48f), skyGround = new Color(0.36f, 0.27f, 0.25f),
-                    skyExposure = 1.02f, skyAtmosphere = 1.55f, scenicLantern = 4.0f
+                    outFog = new Color(0.80f, 0.56f, 0.44f), inFog = new Color(0.56f, 0.42f, 0.36f),
+                    outFogDensity = 0.0017f, inFogDensity = 0.0046f,
+                    skyTint = new Color(0.52f, 0.49f, 0.47f), skyGround = new Color(0.42f, 0.30f, 0.26f),
+                    skyExposure = 1.10f, skyAtmosphere = 1.15f, scenicLantern = 4.0f
                 };
             }
             if (preset == TimeOfDayPreset.Night)
@@ -82,10 +82,10 @@ namespace Xianxia.Runtime
                     outdoorSun = 0.55f, indoorSun = 0.32f,
                     outSky = new Color(0.14f, 0.20f, 0.34f), outEq = new Color(0.12f, 0.17f, 0.26f), outGnd = new Color(0.08f, 0.10f, 0.15f),
                     inSky = new Color(0.12f, 0.16f, 0.26f), inEq = new Color(0.11f, 0.14f, 0.21f), inGnd = new Color(0.09f, 0.08f, 0.10f),
-                    outFog = new Color(0.12f, 0.17f, 0.28f), inFog = new Color(0.10f, 0.14f, 0.22f),
-                    outFogDensity = 0.0052f, inFogDensity = 0.0052f,
-                    skyTint = new Color(0.09f, 0.14f, 0.28f), skyGround = new Color(0.05f, 0.07f, 0.12f),
-                    skyExposure = 0.55f, skyAtmosphere = 0.42f, scenicLantern = 5.6f
+                    outFog = new Color(0.11f, 0.17f, 0.29f), inFog = new Color(0.10f, 0.14f, 0.22f),
+                    outFogDensity = 0.0020f, inFogDensity = 0.0052f,
+                    skyTint = new Color(0.35f, 0.40f, 0.52f), skyGround = new Color(0.06f, 0.08f, 0.14f),
+                    skyExposure = 0.55f, skyAtmosphere = 0.40f, scenicLantern = 5.6f
                 };
             }
             return new LightingMood
@@ -94,10 +94,10 @@ namespace Xianxia.Runtime
                 outdoorSun = 1.95f, indoorSun = 1.55f,
                 outSky = new Color(0.50f, 0.68f, 0.92f), outEq = new Color(0.66f, 0.70f, 0.75f), outGnd = new Color(0.44f, 0.40f, 0.35f),
                 inSky = new Color(0.29f, 0.39f, 0.55f), inEq = new Color(0.37f, 0.39f, 0.43f), inGnd = new Color(0.25f, 0.21f, 0.17f),
-                outFog = new Color(0.76f, 0.85f, 0.93f), inFog = new Color(0.64f, 0.73f, 0.82f),
-                outFogDensity = 0.0038f, inFogDensity = 0.0038f,
-                skyTint = new Color(0.45f, 0.68f, 0.96f), skyGround = new Color(0.68f, 0.73f, 0.78f),
-                skyExposure = 1.25f, skyAtmosphere = 0.85f, scenicLantern = 0.6f
+                outFog = new Color(0.75f, 0.86f, 0.96f), inFog = new Color(0.64f, 0.73f, 0.82f),
+                outFogDensity = 0.0014f, inFogDensity = 0.0038f,
+                skyTint = new Color(0.50f, 0.52f, 0.55f), skyGround = new Color(0.58f, 0.66f, 0.76f),
+                skyExposure = 1.28f, skyAtmosphere = 0.72f, scenicLantern = 0.6f
             };
         }
 

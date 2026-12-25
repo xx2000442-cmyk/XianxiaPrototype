@@ -93,16 +93,16 @@ MonoBehaviour:
   active: 1
   mode:
     m_OverrideState: 1
-    m_Value: 0
-  gaussianStart:
-    m_OverrideState: 0
-    m_Value: 10
-  gaussianEnd:
-    m_OverrideState: 0
-    m_Value: 30
-  gaussianMaxRadius:
-    m_OverrideState: 0
     m_Value: 1
+  gaussianStart:
+    m_OverrideState: 1
+    m_Value: 95
+  gaussianEnd:
+    m_OverrideState: 1
+    m_Value: 360
+  gaussianMaxRadius:
+    m_OverrideState: 1
+    m_Value: 0.72
   highQualitySampling:
     m_OverrideState: 0
     m_Value: 0
@@ -142,37 +142,37 @@ MonoBehaviour:
     m_Value: 1
   density:
     m_OverrideState: 1
-    m_Value: 0.0045
+    m_Value: 0.0011
   heightFogDensity:
     m_OverrideState: 1
-    m_Value: 0.032
+    m_Value: 0.026
   baseHeight:
     m_OverrideState: 1
-    m_Value: -8
+    m_Value: -10
   heightFalloff:
     m_OverrideState: 1
-    m_Value: 0.11
+    m_Value: 0.18
   maxDistance:
     m_OverrideState: 1
-    m_Value: 145
+    m_Value: 220
   stepCount:
     m_OverrideState: 1
-    m_Value: 44
+    m_Value: 48
   anisotropy:
     m_OverrideState: 1
-    m_Value: 0.74
+    m_Value: 0.76
   sunScatterIntensity:
     m_OverrideState: 1
-    m_Value: 1.45
+    m_Value: 1.5
   ambientScatterIntensity:
     m_OverrideState: 1
-    m_Value: 0.28
+    m_Value: 0.16
   fogTint:
     m_OverrideState: 1
-    m_Value: {r: 0.92, g: 0.96, b: 1, a: 1}
+    m_Value: {r: 0.86, g: 0.94, b: 1, a: 1}
   noiseStrength:
     m_OverrideState: 1
-    m_Value: 0.4
+    m_Value: 0.38
   noiseScale:
     m_OverrideState: 1
     m_Value: 0.045
@@ -181,7 +181,7 @@ MonoBehaviour:
     m_Value: 0.45
   maxFogOpacity:
     m_OverrideState: 1
-    m_Value: 0.72
+    m_Value: 0.42
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0

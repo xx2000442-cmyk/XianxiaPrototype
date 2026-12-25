@@ -69,7 +69,7 @@ namespace Xianxia.Runtime
         private float _currentFrustumHeight, _heightVelocity, _currentYaw, _yawVelocity;
         private float _freeYaw, _prevYaw, _userPitch, _userFrustumHeight, _fpPitch, _currentNearClip;
         private float _currentShoulderOffset, _resolvedDistance, _currentRoll, _bobPhase;
-        private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight, _shakeTrauma;
+        private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight, _shakeTrauma, _smoothedFocusDist = 6f;
         private bool _firstPersonRequested, _initialized;
         private Color _outdoorFogColor;
         private DepthOfField _outdoorDof;
@@ -329,8 +329,19 @@ namespace Xianxia.Runtime
 
             if (_outdoorDof != null)
             {
-                _outdoorDof.active = (_firstPersonBlend < 0.35f) && (_currentMode == SpatialCameraMode.Outdoor);
-                _outdoorDof.focusDistance.value = Mathf.Max(1.5f, cameraDistance);
+                _outdoorDof.active = (_currentMode == SpatialCameraMode.Outdoor);
+                float targetFocus = Mathf.Max(2.0f, cameraDistance);
+                if (_firstPersonBlend >= 0.5f)
+                {
+                    targetFocus = 120f;
+                    if (Physics.Raycast(_camera.transform.position, _camera.transform.forward, out RaycastHit fHit, 120f, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        bool hitPlayer = followTarget != null && (fHit.transform == followTarget || fHit.transform.IsChildOf(followTarget));
+                        if (!hitPlayer) targetFocus = Mathf.Clamp(fHit.distance, 1.5f, 120f);
+                    }
+                }
+                _smoothedFocusDist = Mathf.Lerp(_smoothedFocusDist, targetFocus, 1f - Mathf.Exp(-7f * dt));
+                _outdoorDof.focusDistance.value = _smoothedFocusDist;
             }
             if (_indoorDof != null)
             {

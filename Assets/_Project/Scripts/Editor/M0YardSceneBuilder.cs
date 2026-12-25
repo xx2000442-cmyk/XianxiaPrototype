@@ -103,10 +103,10 @@ namespace Xianxia.Editor
                 Material skyMat = SaveOrLoadMat(MatDir + "/Mat_XianxiaNoonSky.mat", skyShader);
                 skyMat.SetFloat("_SunSize", 0.035f);
                 skyMat.SetFloat("_SunSizeConvergence", 7f);
-                skyMat.SetFloat("_AtmosphereThickness", 0.85f);
-                skyMat.SetColor("_SkyTint", new Color(0.45f, 0.68f, 0.96f));
-                skyMat.SetColor("_GroundColor", new Color(0.68f, 0.73f, 0.78f));
-                skyMat.SetFloat("_Exposure", 1.25f);
+                skyMat.SetFloat("_AtmosphereThickness", 0.72f);
+                skyMat.SetColor("_SkyTint", new Color(0.50f, 0.52f, 0.55f));
+                skyMat.SetColor("_GroundColor", new Color(0.58f, 0.66f, 0.76f));
+                skyMat.SetFloat("_Exposure", 1.28f);
                 EditorUtility.SetDirty(skyMat);
                 RenderSettings.skybox = skyMat;
             }
@@ -117,8 +117,8 @@ namespace Xianxia.Editor
             RenderSettings.ambientGroundColor = new Color(0.44f, 0.40f, 0.35f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.76f, 0.85f, 0.93f);
-            RenderSettings.fogDensity = 0.0038f;
+            RenderSettings.fogColor = new Color(0.75f, 0.86f, 0.96f);
+            RenderSettings.fogDensity = 0.0014f;
             RenderSettings.defaultReflectionResolution = 256;
             DynamicGI.UpdateEnvironment();
             return sun;
@@ -237,12 +237,12 @@ namespace Xianxia.Editor
                 var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
                 M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.08f);
                 var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
-                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0075f, 0.032f, -6f, 0.12f, 115f, 40, 0.72f, 1.45f, 0.28f, 0.38f, 0.60f, 0.68f);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0014f, 0.026f, -10f, 0.18f, 165f, 44, 0.74f, 1.38f, 0.16f, 0.36f, 0.58f, 0.40f);
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Bokeh;
-                dof.focusDistance.overrideState = true; dof.focusDistance.value = 5f;
-                dof.focalLength.overrideState = true; dof.focalLength.value = 35f;
-                dof.aperture.overrideState = true; dof.aperture.value = 5.6f;
+                dof.focusDistance.overrideState = true; dof.focusDistance.value = 5.4f;
+                dof.focalLength.overrideState = true; dof.focalLength.value = 52f;
+                dof.aperture.overrideState = true; dof.aperture.value = 3.4f;
                 var vig = AddOrGet<Vignette>(profile);
                 vig.intensity.overrideState = true; vig.intensity.value = 0.12f;
                 var chr = AddOrGet<ChromaticAberration>(profile);
@@ -286,13 +286,16 @@ namespace Xianxia.Editor
             set.flight = CreateOrUpdateProfile(VolDir + "/Vol_Flight.asset", profile =>
             {
                 var dof = AddOrGet<DepthOfField>(profile);
-                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Off;
+                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Gaussian;
+                dof.gaussianStart.overrideState = true; dof.gaussianStart.value = 95f;
+                dof.gaussianEnd.overrideState = true; dof.gaussianEnd.value = 360f;
+                dof.gaussianMaxRadius.overrideState = true; dof.gaussianMaxRadius.value = 0.72f;
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
                 bl.intensity.overrideState = true; bl.intensity.value = 0.30f;
                 bl.highQualityFiltering.overrideState = true; bl.highQualityFiltering.value = true;
                 var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
-                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0045f, 0.032f, -8f, 0.11f, 145f, 44, 0.74f, 1.45f, 0.28f, 0.40f, 0.45f, 0.72f);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0011f, 0.026f, -10f, 0.18f, 220f, 48, 0.76f, 1.50f, 0.16f, 0.38f, 0.45f, 0.42f);
                 var vig = AddOrGet<Vignette>(profile);
                 vig.intensity.overrideState = true; vig.intensity.value = 0.16f;
             });
@@ -654,6 +657,7 @@ namespace Xianxia.Editor
             cam.orthographic = false;
             cam.allowHDR = true;
             cam.allowMSAA = true;
+            cam.farClipPlane = 1200f;
             cam.clearFlags = CameraClearFlags.Skybox;
             camGo.AddComponent<AudioListener>();
             var camData = camGo.AddComponent<UniversalAdditionalCameraData>();

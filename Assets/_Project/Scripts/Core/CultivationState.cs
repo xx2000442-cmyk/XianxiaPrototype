@@ -20,10 +20,12 @@ namespace Xianxia.Core
         public float QiRatio => Clamp01(CurrentQi / MaxQi);
         public bool CanBreakthrough => CurrentQi >= MaxQi && RealmIndex < RealmNames.Length - 1;
 
+        private bool _boostExhausted;
+
         public float Stamina { get; private set; } = 100f;
         public float MaxStamina => 100f + RealmIndex * 15f;
         public float StaminaRatio => Clamp01(Stamina / MaxStamina);
-        public bool HasBoostStamina => Stamina > 2f;
+        public bool HasBoostStamina => !_boostExhausted && Stamina > 2f;
 
         public float MeditationBuffRemaining { get; private set; }
         public float FlightBuffRemaining { get; private set; }
@@ -44,11 +46,13 @@ namespace Xianxia.Core
             {
                 float drain = FlightBuffRemaining > 0f ? 7.2f : 16f;
                 Stamina = Math.Max(0f, Stamina - drain * dt);
+                if (Stamina <= 0.5f) _boostExhausted = true;
             }
             else
             {
                 float regen = isMeditating ? 48f : 22f;
                 Stamina = Math.Min(MaxStamina, Stamina + regen * dt);
+                if (_boostExhausted && Stamina >= 22f) _boostExhausted = false;
             }
 
             if (isMeditating)
@@ -81,7 +85,7 @@ namespace Xianxia.Core
             else if (recipeName == "回春丹")
             {
                 float qi = 14f * qMult; CurrentQi = Math.Min(MaxQi * 1.25f, CurrentQi + qi);
-                Stamina = MaxStamina; FlightBuffRemaining = 60f;
+                Stamina = MaxStamina; _boostExhausted = false; FlightBuffRemaining = 60f;
                 summary = $"灵力回满 · 灵气 +{qi:0} · 御风轻身 60s";
             }
             else
@@ -98,6 +102,7 @@ namespace Xianxia.Core
             CurrentQi = Math.Max(0f, CurrentQi - MaxQi);
             RealmIndex++;
             Stamina = MaxStamina;
+            _boostExhausted = false;
             newRealm = RealmName;
             return true;
         }

@@ -39,7 +39,6 @@ namespace Xianxia.Runtime
 
             if (boosting && !_wasBoosting)
             {
-                XianxiaProceduralSfx.PlayBoostIgnition();
                 if (cameraRig != null)
                 {
                     cameraRig.AddFovImpulse(4.0f);

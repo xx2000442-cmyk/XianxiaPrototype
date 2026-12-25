@@ -46,22 +46,22 @@ namespace Xianxia.Runtime
                 case SpatialCameraMode.Indoor:
                     return new CameraModeSettings
                     {
-                        fov = 24f, pitchDegrees = 48f, minPitchDegrees = 30f, maxPitchDegrees = 65f,
-                        frustumHeight = 7.4f, minFrustumHeight = 4.8f, maxFrustumHeight = 11.5f,
-                        nearClipPlane = 1.2f, shoulderOffsetRight = 0f,
-                        yawSnapEnabled = false, allowFreeOrbit = true,
+                        fov = 16f, pitchDegrees = 58f, minPitchDegrees = 52f, maxPitchDegrees = 64f,
+                        frustumHeight = 8.4f, minFrustumHeight = 5.5f, maxFrustumHeight = 12.0f,
+                        nearClipPlane = 8.0f, shoulderOffsetRight = 0f,
+                        yawSnapEnabled = true, allowFreeOrbit = false,
                         targetYawDegrees = 0f, positionSmoothTime = 0.16f, fovSmoothTime = 0.28f,
-                        focusOffset = new Vector3(0f, 0.65f, 0f)
+                        focusOffset = new Vector3(0f, 0.5f, 0f)
                     };
                 case SpatialCameraMode.BenchFocus:
                     return new CameraModeSettings
                     {
-                        fov = 21f, pitchDegrees = 44f, minPitchDegrees = 25f, maxPitchDegrees = 62f,
-                        frustumHeight = 3.8f, minFrustumHeight = 2.8f, maxFrustumHeight = 6.0f,
-                        nearClipPlane = 0.5f, shoulderOffsetRight = 0f,
-                        yawSnapEnabled = false, allowFreeOrbit = true,
+                        fov = 16f, pitchDegrees = 55f, minPitchDegrees = 50f, maxPitchDegrees = 62f,
+                        frustumHeight = 4.2f, minFrustumHeight = 3.0f, maxFrustumHeight = 6.5f,
+                        nearClipPlane = 6.0f, shoulderOffsetRight = 0f,
+                        yawSnapEnabled = true, allowFreeOrbit = false,
                         targetYawDegrees = 0f, positionSmoothTime = 0.18f, fovSmoothTime = 0.26f,
-                        focusOffset = new Vector3(0f, 0.85f, 0f)
+                        focusOffset = new Vector3(0f, 0.8f, 0f)
                     };
                 default:
                     return new CameraModeSettings

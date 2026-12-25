@@ -56,12 +56,14 @@ namespace Xianxia.Runtime
         public float mouseYawSensitivity = 0.20f;
         public float mousePitchSensitivity = 0.16f;
         public float scrollZoomSpeed = 1.15f;
+        public float indoorPanLimit = 2.2f;
+        public float indoorPanSensitivity = 0.012f;
 
         public event Action<bool> OnScrollRequestFirstPerson;
 
         private Camera _camera;
         private SpatialCameraMode _currentMode = SpatialCameraMode.Outdoor;
-        private Vector3 _smoothedFocusPos, _focusVelocity, _lookAheadOffset;
+        private Vector3 _smoothedFocusPos, _focusVelocity, _lookAheadOffset, _indoorPanOffset;
         private float _currentFov, _fovVelocity, _currentPitch, _pitchVelocity;
         private float _currentFrustumHeight, _heightVelocity, _currentYaw, _yawVelocity;
         private float _freeYaw, _prevYaw, _userPitch, _userFrustumHeight, _fpPitch, _currentNearClip;
@@ -116,6 +118,7 @@ namespace Xianxia.Runtime
                 CameraModeSettings next = GetPreset(mode);
                 _userPitch = next.pitchDegrees;
                 _userFrustumHeight = next.frustumHeight;
+                _indoorPanOffset = Vector3.zero;
                 if (mode == SpatialCameraMode.Indoor || mode == SpatialCameraMode.BenchFocus)
                     UnlockCursor();
             }
@@ -171,7 +174,11 @@ namespace Xianxia.Runtime
                 _bobPhase = 0f;
             }
 
-            Vector3 desiredFocus = anchor.position + target.focusOffset + _lookAheadOffset + Vector3.up * bobY;
+            if (isIndoor && playerController != null && playerController.IsMoving)
+            {
+                _indoorPanOffset = Vector3.Lerp(_indoorPanOffset, Vector3.zero, dt * 4f);
+            }
+            Vector3 desiredFocus = anchor.position + target.focusOffset + _lookAheadOffset + (isIndoor ? _indoorPanOffset : Vector3.zero) + Vector3.up * bobY;
             if (!_initialized) { _smoothedFocusPos = desiredFocus; _initialized = true; }
             else _smoothedFocusPos = Vector3.SmoothDamp(_smoothedFocusPos, desiredFocus, ref _focusVelocity, target.positionSmoothTime);
 
@@ -233,28 +240,42 @@ namespace Xianxia.Runtime
 
             if (kb != null)
             {
-                if (kb.qKey.isPressed) _freeYaw += yawRotateSpeed * dt;
-                if (kb.eKey.isPressed) _freeYaw -= yawRotateSpeed * dt;
+                if (!isIndoor && preset.allowFreeOrbit)
+                {
+                    if (kb.qKey.isPressed) _freeYaw += yawRotateSpeed * dt;
+                    if (kb.eKey.isPressed) _freeYaw -= yawRotateSpeed * dt;
+                }
                 if (kb.escapeKey.wasPressedThisFrame || kb.leftAltKey.wasPressedThisFrame) UnlockCursor();
             }
             if (mouse == null) return;
 
-            bool allowCursorLock = !isIndoor;
-            if (allowCursorLock && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            if (isIndoor)
             {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
+                if (mouse.rightButton.isPressed)
+                {
+                    Vector2 delta = mouse.delta.ReadValue();
+                    _indoorPanOffset.x = Mathf.Clamp(_indoorPanOffset.x - delta.x * indoorPanSensitivity, -indoorPanLimit, indoorPanLimit);
+                    _indoorPanOffset.z = Mathf.Clamp(_indoorPanOffset.z - delta.y * indoorPanSensitivity, -indoorPanLimit, indoorPanLimit);
+                }
             }
-
-            bool rotateActive = (Cursor.lockState == CursorLockMode.Locked) || (preset.allowFreeOrbit && mouse.rightButton.isPressed);
-            if (rotateActive)
+            else
             {
-                Vector2 delta = mouse.delta.ReadValue();
-                _freeYaw += delta.x * mouseYawSensitivity;
-                if (_firstPersonRequested)
-                    _fpPitch = Mathf.Clamp(_fpPitch - delta.y * mousePitchSensitivity, firstPersonMinPitch, firstPersonMaxPitch);
-                else
-                    _userPitch = Mathf.Clamp(_userPitch - delta.y * mousePitchSensitivity, preset.minPitchDegrees, preset.maxPitchDegrees);
+                if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+
+                bool rotateActive = (Cursor.lockState == CursorLockMode.Locked) || (preset.allowFreeOrbit && mouse.rightButton.isPressed);
+                if (rotateActive)
+                {
+                    Vector2 delta = mouse.delta.ReadValue();
+                    _freeYaw += delta.x * mouseYawSensitivity;
+                    if (_firstPersonRequested)
+                        _fpPitch = Mathf.Clamp(_fpPitch - delta.y * mousePitchSensitivity, firstPersonMinPitch, firstPersonMaxPitch);
+                    else
+                        _userPitch = Mathf.Clamp(_userPitch - delta.y * mousePitchSensitivity, preset.minPitchDegrees, preset.maxPitchDegrees);
+                }
             }
 
             float scroll = mouse.scroll.ReadValue().y;
@@ -296,8 +317,8 @@ namespace Xianxia.Runtime
             }
             if (_indoorDof != null)
             {
-                _indoorDof.gaussianStart.value = Mathf.Max(4f, cameraDistance + 5.5f);
-                _indoorDof.gaussianEnd.value = Mathf.Max(12f, cameraDistance + 22.0f);
+                _indoorDof.gaussianStart.value = Mathf.Max(4f, cameraDistance + 4.0f);
+                _indoorDof.gaussianEnd.value = Mathf.Max(12f, cameraDistance + 18.0f);
             }
 
             _indoorDimWeight = Mathf.MoveTowards(_indoorDimWeight, isIndoor ? 1f : 0f, step);

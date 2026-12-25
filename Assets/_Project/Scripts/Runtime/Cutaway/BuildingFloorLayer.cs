@@ -22,6 +22,8 @@ namespace Xianxia.Runtime
 
         [Range(0f, 0.8f)]
         public float wallCullDotThreshold = 0.18f;
+        [Tooltip("Fixed Back-to-the-Dawn 2.5D mode: always hide South upper wall and keep N/E/W framing intact.")]
+        public bool fixedSouthCutaway = true;
 
         private bool _wasInside;
 
@@ -41,6 +43,15 @@ namespace Xianxia.Runtime
             SetShadowCastingMode(roofRenderers, ShadowCastingMode.ShadowsOnly);
             SetShadowCastingMode(upperFloorRenderers, ShadowCastingMode.ShadowsOnly);
             SetShadowCastingMode(upperFurnitureRenderers, ShadowCastingMode.ShadowsOnly);
+
+            if (fixedSouthCutaway)
+            {
+                SetShadowCastingMode(southUpperWallRenderers, ShadowCastingMode.ShadowsOnly);
+                SetShadowCastingMode(northUpperWallRenderers, ShadowCastingMode.On);
+                SetShadowCastingMode(eastUpperWallRenderers, ShadowCastingMode.On);
+                SetShadowCastingMode(westUpperWallRenderers, ShadowCastingMode.On);
+                return;
+            }
 
             Vector3 toCameraXZ = -cameraForwardXZ;
             toCameraXZ.y = 0f;

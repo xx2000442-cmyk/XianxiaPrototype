@@ -372,6 +372,7 @@ namespace Xianxia.Editor
             Renderer roofMid = MakeBox("Roof_Tier2", rootGo.transform, new Vector3(0, 4.15f, 0), new Vector3(7.4f, 0.85f, 6.4f), mats.roof).GetComponent<Renderer>();
             Renderer roofRidge = MakeBox("Roof_Ridge", rootGo.transform, new Vector3(0, 4.75f, 0), new Vector3(5.6f, 0.4f, 0.9f), mats.wallCap).GetComponent<Renderer>();
 
+            BuildLightBeam("LightBeam_NorthWindow", rootGo.transform, new Vector3(0f, 1.55f, 1.85f), Quaternion.Euler(56f, 0f, 0f), new Vector3(2.8f, 3.8f, 1f), mats.lightBeam);
             BuildLightBeam("LightBeam_WestWindow", rootGo.transform, new Vector3(-2.2f, 1.3f, 0.2f), Quaternion.Euler(34f, 90f, 0f), new Vector3(2.4f, 4.0f, 1f), mats.lightBeam);
             BuildLightBeam("LightBeam_SouthDoor", rootGo.transform, new Vector3(0.1f, 1.2f, -1.8f), Quaternion.Euler(38f, 15f, 0f), new Vector3(1.7f, 3.6f, 1f), mats.lightBeam);
             BuildLightBeam("LightBeam_Courtyard_1", parent, new Vector3(-3.8f, 3.2f, -5.8f), Quaternion.Euler(34f, -42f, 0f), new Vector3(3.8f, 7.2f, 1f), mats.lightBeam);
@@ -460,12 +461,12 @@ namespace Xianxia.Editor
         {
             GameObject winGo = new GameObject("IndoorWindow_SpotLight");
             winGo.transform.SetParent(pavilion, false);
-            winGo.transform.localPosition = new Vector3(-4.8f, 2.7f, 0.2f);
-            winGo.transform.LookAt(pavilion.TransformPoint(new Vector3(0.4f, 0.2f, 0.0f)));
+            winGo.transform.localPosition = new Vector3(0f, 3.3f, 5.4f);
+            winGo.transform.LookAt(pavilion.TransformPoint(new Vector3(0f, 0.1f, 0.4f)));
             Light winSpot = winGo.AddComponent<Light>();
             winSpot.type = LightType.Spot;
-            winSpot.spotAngle = 58f;
-            winSpot.range = 13f;
+            winSpot.spotAngle = 64f;
+            winSpot.range = 14f;
             winSpot.color = new Color(1.0f, 0.88f, 0.64f);
             winSpot.intensity = 1.0f;
             winSpot.shadows = LightShadows.Soft;

@@ -70,7 +70,7 @@ namespace Xianxia.Runtime
         private float _currentFrustumHeight, _heightVelocity, _currentYaw, _yawVelocity;
         private float _freeYaw, _prevYaw, _userPitch, _userFrustumHeight, _fpPitch, _currentNearClip;
         private float _currentShoulderOffset, _resolvedDistance, _currentRoll, _bobPhase;
-        private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight, _shakeTrauma, _smoothedFocusDist = 6f;
+        private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight, _shakeTrauma, _fovImpulse, _smoothedFocusDist = 6f;
         private bool _firstPersonRequested, _initialized;
         private Color _outdoorFogColor;
         private DepthOfField _outdoorDof;
@@ -136,6 +136,8 @@ namespace Xianxia.Runtime
 
         public void AddShake(float trauma) => _shakeTrauma = Mathf.Clamp01(_shakeTrauma + Mathf.Max(0f, trauma));
 
+        public void AddFovImpulse(float deltaDeg) => _fovImpulse = Mathf.Clamp(_fovImpulse + deltaDeg, -4f, 14f);
+
         public void OnFloatingOriginShift(Vector3 shiftDelta)
         {
             _smoothedFocusPos += shiftDelta;
@@ -187,15 +189,21 @@ namespace Xianxia.Runtime
             else _smoothedFocusPos = Vector3.SmoothDamp(_smoothedFocusPos, desiredFocus, ref _focusVelocity, target.positionSmoothTime);
 
             bool isFlightBoost = _currentMode == SpatialCameraMode.Flight && playerController != null && playerController.IsFlightBoosting;
+            float flightSpdRatio = (_currentMode == SpatialCameraMode.Flight && playerController != null) ? playerController.FlightSpeedRatio : 0f;
             if (flightWindStreaks != null)
             {
                 var wm = flightWindStreaks.emission;
                 wm.rateOverTime = (_currentMode == SpatialCameraMode.Flight && playerController != null)
-                    ? (isFlightBoost ? 52f : Mathf.Lerp(0f, 14f, playerController.FlightSpeedRatio))
+                    ? (isFlightBoost ? 68f : Mathf.Lerp(0f, 22f, flightSpdRatio))
                     : 0f;
+                var wv = flightWindStreaks.velocityOverLifetime;
+                if (wv.enabled) wv.z = Mathf.Lerp(-22f, -46f, isFlightBoost ? 1f : flightSpdRatio);
             }
+            _fovImpulse = Mathf.MoveTowards(_fovImpulse, 0f, dt * 16f);
+            float flightSpeedFov = (_currentMode == SpatialCameraMode.Flight && playerController != null)
+                ? Mathf.Lerp(0f, 5.5f, flightSpdRatio) : 0f;
             float fovBoost = (!isIndoor && isSprinting) ? sprintFovBoost : (isFlightBoost ? flightBoostFovBoost : 0f);
-            float desiredFov = target.fov + fovBoost;
+            float desiredFov = target.fov + fovBoost + flightSpeedFov + _fovImpulse;
             _currentFov = Mathf.SmoothDamp(_currentFov, desiredFov, ref _fovVelocity, target.fovSmoothTime);
             _currentPitch = Mathf.SmoothDamp(_currentPitch, _userPitch, ref _pitchVelocity, 0.10f);
             _currentFrustumHeight = Mathf.SmoothDamp(_currentFrustumHeight, _userFrustumHeight, ref _heightVelocity, 0.14f);
@@ -241,6 +249,9 @@ namespace Xianxia.Runtime
             transform.position = Vector3.Lerp(pos3P, pos1P, t);
             transform.rotation = Quaternion.Slerp(rot3P, rot1P, t);
             if (isFlightBoost) _shakeTrauma = Mathf.Max(_shakeTrauma, 0.08f);
+            if (_currentMode == SpatialCameraMode.Flight && playerController != null
+                && playerController.FlightSpeedRatio > 0.55f && playerController.FlightAltitudeAboveGround < 4.5f)
+                _shakeTrauma = Mathf.Max(_shakeTrauma, 0.055f + (isFlightBoost ? 0.055f : 0f));
             _shakeTrauma = Mathf.MoveTowards(_shakeTrauma, 0f, dt * 1.85f);
             float sq = _shakeTrauma * _shakeTrauma;
             if (sq > 1e-4f)

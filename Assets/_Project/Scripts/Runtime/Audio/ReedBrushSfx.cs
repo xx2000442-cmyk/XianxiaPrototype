@@ -124,10 +124,12 @@ namespace Xianxia.Runtime
 
             InReeds = CheckReeds(position);
             bool flying = _player != null && _player.IsFlying;
-            bool wading = InReeds && !flying && moved > 0.002f;
+            bool lowSkim = flying && _player.FlightAltitudeAboveGround < 3.6f && moved > 0.01f;
+            bool wading = InReeds && (!flying || lowSkim) && moved > 0.002f;
 
-            float ratio = _player != null ? _player.HorizontalSpeedRatio : 0.5f;
-            float target = wading ? baseVolume * Mathf.Lerp(minSpeedVolumeScale, maxSpeedVolumeScale, ratio) : 0f;
+            float ratio = _player != null ? (lowSkim ? _player.FlightSpeedRatio : _player.HorizontalSpeedRatio) : 0.5f;
+            float skimBoost = lowSkim ? 1.28f : 1.0f;
+            float target = wading ? baseVolume * Mathf.Lerp(minSpeedVolumeScale, maxSpeedVolumeScale, ratio) * skimBoost : 0f;
             float fade = target > _volume ? fadeInSeconds : fadeOutSeconds;
             float rate = Mathf.Max(0.01f, baseVolume * maxSpeedVolumeScale) / Mathf.Max(0.01f, fade);
             _volume = Mathf.MoveTowards(_volume, target, rate * dt);
@@ -156,7 +158,8 @@ namespace Xianxia.Runtime
                 return;
 
             _source.clip = clip;
-            _source.pitch = Random.Range(0.96f, 1.04f);
+            bool lowSkim = _player != null && _player.IsFlying && _player.FlightAltitudeAboveGround < 3.6f;
+            _source.pitch = lowSkim ? Random.Range(1.12f, 1.24f) : Random.Range(0.96f, 1.04f);
             _source.Play();
             float maxOffset = Mathf.Max(0f, clip.length * maxStartOffset01);
             if (maxOffset > 0.01f)

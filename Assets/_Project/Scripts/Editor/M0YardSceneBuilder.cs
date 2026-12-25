@@ -74,7 +74,8 @@ namespace Xianxia.Editor
             playerRefs.controller.cameraRig = rigRefs.rig;
             playerRefs.controller.furnaceTarget = props.furnace;
             if (windCtrl != null) { windCtrl.followTarget = playerRefs.root; windCtrl.cultivator = playerRefs.controller; }
-            SpawnHexapodDrake(envRoot, terrain, playerRefs.root);
+            var drakeCtrl = SpawnHexapodDrake(envRoot, terrain, playerRefs.root, playerRefs.controller, windCtrl);
+            WireFlightAudioAndSlash(playerRefs.root.gameObject, playerRefs.controller, rigRefs.rig, windCtrl, drakeCtrl);
             if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
 
             IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs, playerRefs.controller, props.furnace);
@@ -724,6 +725,10 @@ namespace Xianxia.Editor
             globals.playerTarget = player;
             FoliageWindGlobals wind = camGo.AddComponent<FoliageWindGlobals>();
             wind.primaryTarget = player;
+            var ambWind = camGo.AddComponent<AmbientWindController>();
+            ambWind.windClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Audio/Ambience/Wind_GentleSunnyBreeze.mp3");
+            ambWind.cameraRig = rig;
+            ambWind.targetVolume = 0.42f;
             return (rig, globals);
         }
 
@@ -763,18 +768,50 @@ namespace Xianxia.Editor
             return trigger;
         }
 
-        private static void SpawnHexapodDrake(Transform envRoot, Terrain terrain, Transform playerRoot)
+        private static ProceduralControl.ProceduralCreatureController SpawnHexapodDrake(
+            Transform envRoot, Terrain terrain, Transform playerRoot, CultivatorController playerCtrl, FluidWindFieldController windCtrl)
         {
             GameObject prefab = M4HexapodDrakeImporter.EnsureDrakePrefab(true);
-            if (prefab == null) return;
+            if (prefab == null) return null;
             var inst = PrefabUtility.InstantiatePrefab(prefab, envRoot) as GameObject;
-            if (inst == null) return;
+            if (inst == null) return null;
             float groundY = M0TerrainBuilder.SampleWorldHeight(terrain, -7.5f, -16.8f);
             inst.transform.position = new Vector3(-7.5f, groundY + 0.72f, -16.8f);
             inst.transform.rotation = Quaternion.Euler(0f, 25f, 0f);
             var companion = inst.GetComponent<HexapodDrakeMeadowCompanion>() ?? inst.AddComponent<HexapodDrakeMeadowCompanion>();
             companion.controller = inst.GetComponent<ProceduralControl.ProceduralCreatureController>();
             companion.playerTarget = playerRoot;
+            companion.cultivator = playerCtrl;
+            companion.fluidWind = windCtrl;
+            return companion.controller;
+        }
+
+        private static void WireFlightAudioAndSlash(
+            GameObject playerGo, CultivatorController playerCtrl, XianxiaCameraRig rig,
+            FluidWindFieldController windCtrl, ProceduralControl.ProceduralCreatureController drakeCtrl)
+        {
+            var reedSfx = playerGo.AddComponent<ReedBrushSfx>();
+            reedSfx.grassSea = Object.FindAnyObjectByType<InkGrassSeaRenderer>();
+            reedSfx.brushClips = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Audio/Ambience/Reeds/Reed_Brush_01.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Audio/Ambience/Reeds/Reed_Brush_03.mp3")
+            };
+
+            var flightAudio = playerGo.AddComponent<FlightAudioFeedback>();
+            flightAudio.cultivator = playerCtrl;
+            flightAudio.cameraRig = rig;
+            flightAudio.windRushClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Audio/Ambience/Wind_WarmBreeze.mp3");
+
+            var swordAssets = M1VfxBuilder.EnsureSwordQiAssets();
+            var slash = playerGo.AddComponent<SwordQiSlashController>();
+            slash.cultivator = playerCtrl;
+            slash.cameraRig = rig;
+            slash.fluidWind = windCtrl;
+            slash.drake = drakeCtrl;
+            slash.crescentMesh = swordAssets.crescentMesh;
+            slash.slashMaterial = swordAssets.slashMat;
+            slash.sparkMaterial = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_VfxAdditiveGlow.mat");
         }
 
         private static GameObject MakeBox(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)

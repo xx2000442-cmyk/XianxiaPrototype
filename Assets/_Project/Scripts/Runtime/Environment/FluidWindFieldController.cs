@@ -16,7 +16,9 @@ namespace Xianxia.Runtime
     {
         private const int MaxSplats = 8;
         private const int MaxWaves = 4;
+        private const int MaxExternalSplats = 6;
         private struct GustWave { public Vector2 origin, dir; public float age, duration, speed, strength, radius; }
+        private struct ExternalSplat { public Vector2 pos, vel; public float radius, swirl, radialPush; }
 
         private static readonly int IdGridSize = Shader.PropertyToID("_GridSize");
         private static readonly int IdGridShift = Shader.PropertyToID("_GridShift");
@@ -60,6 +62,7 @@ namespace Xianxia.Runtime
         [Header("Preview & Debug")]
         public bool animateInEditMode = true;
         public bool showDebugOverlay;
+        public bool allowStandaloneGustHotkey = false;
 
         public Vector2 CurrentAmbientWind { get; private set; }
         public float CurrentWindAngleDeg { get; private set; }
@@ -74,7 +77,18 @@ namespace Xianxia.Runtime
         private readonly Vector4[] _splatPosRad = new Vector4[MaxSplats];
         private readonly Vector4[] _splatVel = new Vector4[MaxSplats];
         private readonly GustWave[] _waves = new GustWave[MaxWaves];
+        private readonly ExternalSplat[] _extSplats = new ExternalSplat[MaxExternalSplats];
+        private int _extSplatCount;
         private ParticleSystem.Particle[] _chaffBuf;
+
+        public void AddTransientSplat(Vector2 worldXZ, float radius, float swirl, Vector2 velXZ, float radialPush)
+        {
+            if (_extSplatCount >= MaxExternalSplats) return;
+            _extSplats[_extSplatCount++] = new ExternalSplat
+            {
+                pos = worldXZ, vel = velXZ, radius = radius, swirl = swirl, radialPush = radialPush
+            };
+        }
 
         public void TriggerGustWave(Vector3 origin, Vector3 dir, float strength = 11f, float radius = 4.6f)
         {
@@ -119,7 +133,7 @@ namespace Xianxia.Runtime
             if (kb != null)
             {
                 if (kb.lKey.wasPressedThisFrame) showDebugOverlay = !showDebugOverlay;
-                if (kb.kKey.wasPressedThisFrame)
+                if (allowStandaloneGustHotkey && kb.kKey.wasPressedThisFrame)
                 {
                     Vector3 center = GetTargetPosition();
                     Vector3 fwd = followTarget != null ? followTarget.forward : Vector3.forward;
@@ -262,27 +276,38 @@ namespace Xianxia.Runtime
             float speed = moveVel.magnitude;
             if (speed > 0.35f || flying)
             {
-                float rad = flying ? (boosting ? 4.4f : 3.4f) : 1.9f;
-                float mult = flying ? (boosting ? 2.1f : 1.35f) : 0.85f;
+                float altFactor = flying ? (1f - Mathf.SmoothStep(1.2f, 11.0f, cultivator.FlightAltitudeAboveGround)) : 0f;
+                float ge = 1f + 1.35f * altFactor;
+                float rad = flying ? (boosting ? 4.8f : 3.6f) * Mathf.Lerp(0.85f, 1.25f, altFactor) : 1.9f;
+                float mult = flying ? (boosting ? 2.1f : 1.35f) * Mathf.Lerp(0.85f, 1.2f, altFactor) : 0.85f;
                 Vector2 fwd = speed > 0.2f ? moveVel / speed : Vector2.right;
                 Vector2 perp = new Vector2(-fwd.y, fwd.x);
                 _splatPosRad[count] = new Vector4(target.x, target.z, rad, flying ? 0f : 1.2f);
-                _splatVel[count] = new Vector4(moveVel.x * mult, moveVel.y * mult, flying ? (boosting ? 6.5f : 4.2f) : 2.6f, 0f);
+                _splatVel[count] = new Vector4(moveVel.x * mult, moveVel.y * mult, flying ? (boosting ? 7.5f : 4.8f) * ge : 2.6f, 0f);
                 count++;
 
                 if (flying && count + 1 < MaxSplats)
                 {
-                    float vStr = boosting ? 9.5f : 5.5f;
+                    float vStr = (boosting ? 10.5f : 6.2f) * ge;
                     Vector2 left = new Vector2(target.x, target.z) + perp * 2.0f - fwd * 1.4f;
                     Vector2 right = new Vector2(target.x, target.z) - perp * 2.0f - fwd * 1.4f;
                     _splatPosRad[count] = new Vector4(left.x, left.y, 2.8f, vStr);
-                    _splatVel[count] = new Vector4(moveVel.x * 0.6f, moveVel.y * 0.6f, 0f, 0f);
+                    _splatVel[count] = new Vector4(moveVel.x * 0.65f, moveVel.y * 0.65f, 0f, 0f);
                     count++;
                     _splatPosRad[count] = new Vector4(right.x, right.y, 2.8f, -vStr);
-                    _splatVel[count] = new Vector4(moveVel.x * 0.6f, moveVel.y * 0.6f, 0f, 0f);
+                    _splatVel[count] = new Vector4(moveVel.x * 0.65f, moveVel.y * 0.65f, 0f, 0f);
                     count++;
                 }
             }
+
+            for (int i = 0; i < _extSplatCount && count < MaxSplats; i++)
+            {
+                ExternalSplat s = _extSplats[i];
+                _splatPosRad[count] = new Vector4(s.pos.x, s.pos.y, s.radius, s.swirl);
+                _splatVel[count] = new Vector4(s.vel.x, s.vel.y, s.radialPush, 0f);
+                count++;
+            }
+            _extSplatCount = 0;
 
             int activeWaves = 0;
             for (int i = 0; i < MaxWaves && count < MaxSplats; i++)

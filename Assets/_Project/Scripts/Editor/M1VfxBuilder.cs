@@ -175,5 +175,59 @@ namespace Xianxia.Editor
                 new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, fadeInEnd), new GradientAlphaKey(1f, fadeOutStart), new GradientAlphaKey(0f, 1f) });
             col.color = g;
         }
+
+        public static (Mesh crescentMesh, Material slashMat) EnsureSwordQiAssets()
+        {
+            const string meshPath = "Assets/_Project/Art/Meshes/Mesh_SwordQiCrescent.asset";
+            const string matPath = "Assets/_Project/Art/Materials/Mat_SwordQiSlash.mat";
+            System.IO.Directory.CreateDirectory("Assets/_Project/Art/Meshes");
+
+            const int segs = 14;
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var cols = new System.Collections.Generic.List<Color>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+            for (int i = 0; i <= segs; i++)
+            {
+                float t = i / (float)segs;
+                float u = t * 2f - 1f;
+                float x = u * 1.90f;
+                float sweepZ = 0.72f - u * u * 1.32f;
+                float s = Mathf.Max(0f, Mathf.Sin(t * Mathf.PI));
+                float tipFade = Mathf.Clamp01(s * 1.45f);
+                float chord = Mathf.Lerp(0.22f, 1.45f, Mathf.Pow(s, 0.72f));
+                verts.Add(new Vector3(x, 0.06f, sweepZ));
+                verts.Add(new Vector3(x, -0.04f, sweepZ - chord));
+                cols.Add(new Color(0.88f, 1.0f, 1.0f, tipFade));
+                cols.Add(new Color(0.04f, 0.56f, 0.88f, 0.0f));
+                uvs.Add(new Vector2(t, 1f));
+                uvs.Add(new Vector2(t, 0f));
+                if (i < segs)
+                {
+                    int b = i * 2;
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1);
+                    tris.Add(b + 1); tris.Add(b + 2); tris.Add(b + 3);
+                }
+            }
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(meshPath) != null) AssetDatabase.DeleteAsset(meshPath);
+            var mesh = new Mesh { name = "Mesh_SwordQiCrescent" };
+            mesh.SetVertices(verts); mesh.SetColors(cols); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, meshPath);
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); } else mat.shader = sh;
+            mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", 0f); mat.SetFloat("_Cull", 0f); mat.SetFloat("_ZWrite", 0f);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = 3000;
+            mat.SetColor("_BaseColor", new Color(0.08f, 0.92f, 1.18f, 0.98f));
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return (mesh, mat);
+        }
     }
 }

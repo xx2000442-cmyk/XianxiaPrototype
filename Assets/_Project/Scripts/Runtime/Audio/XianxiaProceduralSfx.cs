@@ -11,7 +11,7 @@ namespace Xianxia.Runtime
     {
         private const int SampleRate = 22050;
         private static AudioSource _source;
-        private static AudioClip _herbClip, _ventClip, _bellClip, _boomClip, _unsheatheClip, _landClip;
+        private static AudioClip _herbClip, _ventClip, _bellClip, _boomClip, _unsheatheClip, _landClip, _slashClip, _boostClip;
         private static AudioClip[] _fireClips;
 
         public static void PlayHerbPickup()
@@ -64,6 +64,20 @@ namespace Xianxia.Runtime
             if (!Application.isPlaying) return;
             if (_landClip == null) _landClip = MakeToneSweep("Sfx_Land", 0.16f, 150f, 70f, 0.42f, 0.08f, false);
             Play(_landClip, 0.48f);
+        }
+
+        public static void PlaySwordQiSlash()
+        {
+            if (!Application.isPlaying) return;
+            if (_slashClip == null) _slashClip = MakeToneSweep("Sfx_SwordQiSlash", 0.42f, 1420f, 520f, 0.58f, 0.46f, false);
+            Play(_slashClip, 0.62f);
+        }
+
+        public static void PlayBoostIgnition()
+        {
+            if (!Application.isPlaying) return;
+            if (_boostClip == null) _boostClip = MakeToneSweep("Sfx_BoostIgnite", 0.36f, 320f, 980f, 0.52f, 0.55f, false);
+            Play(_boostClip, 0.56f);
         }
 
         private static void Play(AudioClip clip, float volume)

@@ -138,7 +138,7 @@ namespace Xianxia.Runtime
                 {
                     string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
                     _lastTimeLabel = label;
-                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  Shift 冲刺/疾行  |  [/] 圆窗";
+                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  P 画风  |  [/] 圆窗";
                 }
                 if (next != _lastCtrlText) { _lastCtrlText = next; _controlsText.text = next; }
             }

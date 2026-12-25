@@ -42,7 +42,7 @@ namespace Xianxia.Editor
 
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
             var props = BuildInteriorProps(pavilion.root, mats);
-            var f1Built = M0SecondFloorBuilder.Build(pavilion.root, mats.wood, mats.wallPlaster, mats.wallCap, mats.roof, mats.herbCabinet, mats.crate, mats.lanternPaper);
+            var f1Built = M0SecondFloorBuilder.Build(pavilion.root, mats.wood, mats.wallPlaster, mats.wallCap, mats.roof, mats.herbCabinet, mats.crate, mats.lanternPaper, mats.studyDesk, mats.meditationMat);
             pavilion.floorLayer.roofRenderers = f1Built.roof;
             pavilion.floorLayer.floors = new[]
             {
@@ -60,7 +60,7 @@ namespace Xianxia.Editor
             };
             SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, props.furnace, f1Built.upperLantern, f1Built.upperWindowSpot, mats.wallCap, mats.lanternPaper);
             lightingCtrl.exteriorScenicLights = scenicLights;
-            var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap, mats.bronze, mats.roof, mats.spiritSwordMat);
+            var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap, mats.bronze, mats.roof, mats.spiritSwordMat, mats.pixelCultivatorMat);
 
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, props.furnace, profiles);
             rigRefs.rig.playerController = playerRefs.controller;
@@ -128,7 +128,7 @@ namespace Xianxia.Editor
         {
             public Material stone, wood, wallPlaster, wallCap, roof, cliff, mountain;
             public Material bamboo, bambooPole, bronze, emissiveCore, cultivator, lightBeam, herbCabinet, crate;
-            public Material lanternPaper, spiritSwordMat;
+            public Material lanternPaper, spiritSwordMat, studyDesk, meditationMat, pixelCultivatorMat;
         }
 
         private struct VolumeProfileSet
@@ -151,13 +151,38 @@ namespace Xianxia.Editor
             m.bamboo = MakeMat("Mat_BambooLeaf", cutShader, null, new Color(0.39f, 0.58f, 0.37f), 0.14f, 0f, true, false, 1.0f, Vector2.one);
             m.bambooPole = MakeMat("Mat_BambooPole", cutShader, null, new Color(0.33f, 0.50f, 0.31f), 0.20f, 0f, true, false, 1.0f, Vector2.one);
 
-            // Interior whitebox stays razor-crisp and bright.
-            m.wood = MakeMat("Mat_WoodFloor", cutShader, null, new Color(0.71f, 0.55f, 0.42f), 0.56f, 0f, false, false, 0f, Vector2.one);
-            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, null, new Color(0.95f, 0.93f, 0.90f), 0.12f, 0f, false, false, 0f, Vector2.one);
+            // Curated low-noise pixel-art interiors (Back to the Dawn aesthetic); exterior stays clean 3D.
+            Texture2D woodTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_InteriorWoodFloor.png", M2PixelInteriorTex.CreateWoodFloor(), false);
+            Texture2D plasterTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_InteriorWallPlaster.png", M2PixelInteriorTex.CreateWainscotPlaster(), false);
+            Texture2D wallCapTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_PixelWallCap.png", M2PixelInteriorTex.CreateWallCap(), false);
+            Texture2D cabTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_PixelHerbCabinet.png", M2PixelPropTex.CreateHerbCabinet(), false);
+            Texture2D crateTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_PixelCrate.png", M2PixelPropTex.CreateCrate(), false);
+            Texture2D deskTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_PixelStudyDesk.png", M2PixelPropTex.CreateStudyDesk(), false);
+            Texture2D matTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_PixelMeditationMat.png", M2PixelPropTex.CreateMeditationMat(), false);
+            Texture2D sheetTex = M2PixelInteriorTex.SavePixelTex(TexDir + "/Tex_CultivatorPixelSheet.png", M2PixelCultivatorSheet.CreateSpriteSheet(), true);
+
+            m.wood = MakeMat("Mat_WoodFloor", cutShader, woodTex, Color.white, 0.62f, 0f, false, false, 0f, new Vector2(4f, 3.5f));
+            m.wood.SetFloat("_PixelSpecularSteps", 3f);
+            m.wood.SetFloat("_PixelSpecularStrength", 0.24f);
+            m.wood.SetFloat("_PixelSpecularPower", 26f);
+            EditorUtility.SetDirty(m.wood);
+            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, plasterTex, Color.white, 0.14f, 0f, false, false, 0f, new Vector2(2f, 1f));
             m.wallCap = MakeMat("Mat_WallCap", cutShader, null, new Color(0.20f, 0.22f, 0.25f), 0.30f, 0f, false, false, 0f, Vector2.one);
             m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, null, new Color(0.46f, 0.36f, 0.26f), 0.72f, 0.82f, false, false, 0f, Vector2.one);
-            m.herbCabinet = MakeMat("Mat_HerbCabinet", cutShader, null, new Color(0.54f, 0.41f, 0.30f), 0.34f, 0f, false, false, 0f, Vector2.one);
-            m.crate = MakeMat("Mat_Crate", cutShader, null, new Color(0.74f, 0.61f, 0.46f), 0.22f, 0f, false, false, 0f, Vector2.one);
+            m.herbCabinet = MakeMat("Mat_HerbCabinet", cutShader, cabTex, Color.white, 0.30f, 0f, false, false, 0f, Vector2.one);
+            m.crate = MakeMat("Mat_Crate", cutShader, crateTex, Color.white, 0.22f, 0f, false, false, 0f, Vector2.one);
+            m.studyDesk = MakeMat("Mat_StudyDesk", cutShader, deskTex, Color.white, 0.42f, 0f, false, false, 0f, Vector2.one);
+            m.meditationMat = MakeMat("Mat_MeditationMat", cutShader, matTex, Color.white, 0.12f, 0f, false, false, 0f, Vector2.one);
+            Shader spriteShader = Shader.Find("Xianxia/URP/BillboardPixelSpriteLit");
+            if (spriteShader == null) throw new System.Exception("Missing shader Xianxia/URP/BillboardPixelSpriteLit");
+            m.pixelCultivatorMat = SaveOrLoadMat(MatDir + "/Mat_PixelCultivator.mat", spriteShader);
+            m.pixelCultivatorMat.SetTexture("_BaseMap", sheetTex);
+            m.pixelCultivatorMat.SetColor("_BaseColor", Color.white);
+            m.pixelCultivatorMat.SetFloat("_TiltDegrees", 12f);
+            m.pixelCultivatorMat.SetFloat("_UpwardNormalBias", 0.72f);
+            m.pixelCultivatorMat.SetFloat("_Smoothness", 0.08f);
+            m.pixelCultivatorMat.SetVector("_SpriteUvRect", new Vector4(0f, 2f / 3f, 0.25f, 1f / 3f));
+            EditorUtility.SetDirty(m.pixelCultivatorMat);
             m.emissiveCore = MakeMat("Mat_FurnaceFire", cutShader, null, new Color(1f, 0.55f, 0.18f), 0.2f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore.SetColor("_EmissionColor", new Color(2.2f, 0.85f, 0.22f, 1f));
             m.lanternPaper = MakeMat("Mat_LanternPaper", cutShader, null, new Color(1.0f, 0.90f, 0.68f), 0.15f, 0f, false, false, 0f, Vector2.one);
@@ -581,7 +606,7 @@ namespace Xianxia.Editor
         }
 
         private static (Transform root, CultivatorController controller, PixelBillboardVisual visual) BuildCultivatorPlayer(
-            Material robeMat, Material skinMat, Material hairMat, Material bronzeMat, Material trimMat, Material spiritSwordMat)
+            Material robeMat, Material skinMat, Material hairMat, Material bronzeMat, Material trimMat, Material spiritSwordMat, Material pixelSpriteMat)
         {
             GameObject player = new GameObject("Cultivator_Player");
             player.transform.position = new Vector3(0f, 0.05f, -5.8f);
@@ -640,8 +665,19 @@ namespace Xianxia.Editor
             trail.colorGradient = grad;
             mount.gameObject.SetActive(false);
 
+            var spriteGo = new GameObject("PixelCultivatorQuad");
+            spriteGo.transform.SetParent(player.transform, false);
+            spriteGo.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            spriteGo.AddComponent<MeshFilter>().sharedMesh = M2PixelCultivatorSheet.EnsureBottomPivotQuad();
+            var spriteRen = spriteGo.AddComponent<MeshRenderer>();
+            spriteRen.sharedMaterial = pixelSpriteMat;
+            spriteRen.shadowCastingMode = ShadowCastingMode.Off;
+            spriteRen.receiveShadows = true;
+            spriteRen.enabled = false;
+
             PixelBillboardVisual vis = pawn.gameObject.AddComponent<PixelBillboardVisual>();
             vis.controller = ctrl; vis.whiteboxBodyRenderers = parts;
+            vis.spriteRenderer = spriteRen;
             vis.backSwordRoot = sword; vis.mountSwordRoot = mount;
             vis.mountSwordRenderers = new[] { mBlade, mTip, mGuard, mHilt, mAura };
             vis.swordTrail = trail; vis.swordAuraRenderer = mAura;

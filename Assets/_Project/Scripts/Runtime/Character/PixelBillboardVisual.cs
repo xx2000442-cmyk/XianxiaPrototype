@@ -1,15 +1,23 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using Xianxia.Core;
 
 namespace Xianxia.Runtime
 {
+    public enum CharacterVisualMode { AutoIndoorPixel = 0, AlwaysPixel = 1, Always3D = 2 }
+
     /// <summary>
-    /// Keeps the 2D paper-sprite Quad shadowless while enabling the 3D capsule proxy as ShadowsOnly.
-    /// Drives lightweight breathing squash-and-stretch and camera-relative horizontal flip.
+    /// Dual-mode character visual: crisp 3D cultivator outdoors/flight, 4-direction 2.5D pixel sprite indoors
+    /// (with P key live cycle). Casts accurate 3D shadow from ShadowsOnly proxy when pixel sprite is active.
     /// </summary>
     public sealed class PixelBillboardVisual : MonoBehaviour
     {
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int SpriteUvRectId = Shader.PropertyToID("_SpriteUvRect");
+
+        public CharacterVisualMode visualMode = CharacterVisualMode.AutoIndoorPixel;
+        public string CurrentVisualModeLabel => visualMode == CharacterVisualMode.AlwaysPixel ? "全域像素" : (visualMode == CharacterVisualMode.Always3D ? "全域3D" : "室外3D/室内像素");
 
         public CultivatorController controller;
         public XianxiaCameraRig cameraRig;
@@ -26,8 +34,8 @@ namespace Xianxia.Runtime
 
         private Vector3 _baseLocalScale, _mountBaseLocalPos;
         private Camera _mainCam;
-        private float _flightVisualBlend, _prevYaw, _bankRoll, _flightPitch;
-        private MaterialPropertyBlock _auraMpb;
+        private float _flightVisualBlend, _prevYaw, _bankRoll, _flightPitch, _walkAnimTimer;
+        private MaterialPropertyBlock _auraMpb, _spriteMpb;
 
         private void Awake()
         {
@@ -60,14 +68,22 @@ namespace Xianxia.Runtime
                 _mainCam = Camera.main;
             }
 
+            if (Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame)
+                visualMode = (CharacterVisualMode)(((int)visualMode + 1) % 3);
+
             bool hideInFirstPerson = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
+            bool isIndoor = cameraRig != null && (cameraRig.CurrentMode == SpatialCameraMode.Indoor || cameraRig.CurrentMode == SpatialCameraMode.BenchFocus);
+            bool isFlyingNow = controller != null && controller.IsFlying;
+            bool usePixelSprite = !hideInFirstPerson && !isFlyingNow && spriteRenderer != null
+                && (visualMode == CharacterVisualMode.AlwaysPixel || (visualMode == CharacterVisualMode.AutoIndoorPixel && isIndoor));
+
             if (spriteRenderer != null)
             {
-                spriteRenderer.enabled = !hideInFirstPerson;
+                spriteRenderer.enabled = usePixelSprite;
             }
             if (whiteboxBodyRenderers != null && whiteboxBodyRenderers.Length > 0)
             {
-                ShadowCastingMode mode = hideInFirstPerson ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+                ShadowCastingMode mode = (hideInFirstPerson || usePixelSprite) ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
                 for (int i = 0; i < whiteboxBodyRenderers.Length; i++)
                 {
                     if (whiteboxBodyRenderers[i] != null && whiteboxBodyRenderers[i].shadowCastingMode != mode)
@@ -79,6 +95,40 @@ namespace Xianxia.Runtime
             float wave = Mathf.Sin(Time.time * freq);
             float scaleY = 1f + wave * breathAmplitude;
             float scaleX = 1f - wave * (breathAmplitude * 0.45f);
+
+            if (usePixelSprite && _mainCam != null)
+            {
+                Vector3 camFwdXZ = _mainCam.transform.forward; camFwdXZ.y = 0f;
+                camFwdXZ = camFwdXZ.sqrMagnitude > 1e-4f ? camFwdXZ.normalized : Vector3.forward;
+                Vector3 camRightXZ = Vector3.Cross(Vector3.up, camFwdXZ).normalized;
+                Vector3 facing = controller != null ? new Vector3(controller.FacingDirection.x, 0f, controller.FacingDirection.y) : Vector3.back;
+                float dotFwd = Vector3.Dot(facing, camFwdXZ);
+                float dotRight = Vector3.Dot(facing, camRightXZ);
+                int row; bool flipX = false;
+                if (Mathf.Abs(dotRight) > Mathf.Abs(dotFwd) * 1.08f) { row = 0; flipX = dotRight < 0f; }
+                else if (dotFwd > 0f) row = 1;
+                else row = 2;
+
+                int col;
+                if (controller != null && controller.IsMoving)
+                {
+                    _walkAnimTimer += Time.deltaTime * 7.2f;
+                    int[] cycle = { 1, 0, 3, 2 };
+                    col = cycle[((int)_walkAnimTimer) & 3];
+                }
+                else
+                {
+                    _walkAnimTimer += Time.deltaTime * 1.8f;
+                    col = (((int)_walkAnimTimer) & 1) == 0 ? 0 : 2;
+                }
+                const float eps = 0.0005f;
+                float u0 = col * 0.25f + eps, uW = 0.25f - 2f * eps;
+                float v0 = row / 3f + eps, vH = 1f / 3f - 2f * eps;
+                if (_spriteMpb == null) _spriteMpb = new MaterialPropertyBlock();
+                _spriteMpb.SetVector(SpriteUvRectId, flipX ? new Vector4(u0 + uW, v0, -uW, vH) : new Vector4(u0, v0, uW, vH));
+                spriteRenderer.SetPropertyBlock(_spriteMpb);
+                spriteRenderer.transform.localScale = new Vector3(1f, scaleY, 1f);
+            }
 
             bool isWhitebox = whiteboxBodyRenderers != null && whiteboxBodyRenderers.Length > 0;
             if (isWhitebox)

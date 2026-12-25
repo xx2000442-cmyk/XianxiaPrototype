@@ -9,7 +9,8 @@ namespace Xianxia.Editor
         public static (FloorLevelData floor1, Renderer[] roof, Light upperLantern, Light upperWindowSpot) Build(
             Transform pavilion,
             Material woodMat, Material wallPlasterMat, Material wallCapMat,
-            Material roofMat, Material cabinetMat, Material crateMat, Material lanternPaperMat)
+            Material roofMat, Material cabinetMat, Material crateMat, Material lanternPaperMat,
+            Material deskMat, Material matCushionMat)
         {
             const float yBase = 3.35f;
             BuildEastStaircase(pavilion, woodMat, wallCapMat);
@@ -43,8 +44,8 @@ namespace Xianxia.Editor
             };
 
             Renderer shelf = Box("Floor1_ScriptureShelf", pavilion, new Vector3(-2.55f, yBase + 1.05f, 2.55f), new Vector3(2.2f, 2.0f, 0.65f), cabinetMat).GetComponent<Renderer>();
-            Renderer desk = Box("Floor1_StudyDesk", pavilion, new Vector3(-1.35f, yBase + 0.45f, 0.1f), new Vector3(1.8f, 0.78f, 0.95f), crateMat).GetComponent<Renderer>();
-            Renderer mat = Box("Floor1_MeditationMat", pavilion, new Vector3(0.35f, yBase + 0.12f, -0.35f), new Vector3(1.3f, 0.08f, 1.3f), wallPlasterMat).GetComponent<Renderer>();
+            Renderer desk = Box("Floor1_StudyDesk", pavilion, new Vector3(-1.35f, yBase + 0.45f, 0.1f), new Vector3(1.8f, 0.78f, 0.95f), deskMat).GetComponent<Renderer>();
+            Renderer mat = Box("Floor1_MeditationMat", pavilion, new Vector3(0.35f, yBase + 0.12f, -0.35f), new Vector3(1.3f, 0.08f, 1.3f), matCushionMat).GetComponent<Renderer>();
 
             var lanternRoot = new GameObject("Floor1_Lantern").transform;
             lanternRoot.SetParent(pavilion, false);

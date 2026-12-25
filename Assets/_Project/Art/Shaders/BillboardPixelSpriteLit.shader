@@ -8,6 +8,7 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
         _TiltDegrees("Backward Tilt Degrees", Range(0.0, 25.0)) = 10.0
         _UpwardNormalBias("Upward Normal Bias", Range(0.0, 1.0)) = 0.72
         _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.08
+        _SpriteUvRect("Sprite UV Rect (xy=off, zw=scale)", Vector) = (0, 0, 1, 1)
     }
 
     SubShader
@@ -33,6 +34,7 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
             half _TiltDegrees;
             half _UpwardNormalBias;
             half _Smoothness;
+            float4 _SpriteUvRect;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -112,7 +114,7 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 output.positionWS = posWS;
                 output.normalWS = nrmWS;
                 output.positionCS = TransformWorldToHClip(posWS);
-                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.uv = _SpriteUvRect.xy + input.uv * _SpriteUvRect.zw;
                 output.vertexSH = SampleSHVertex(nrmWS);
                 return output;
             }
@@ -174,7 +176,7 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 float3 posWS; float3 nrmWS;
                 ComputeBillboardVertex(input.positionOS.xyz, posWS, nrmWS);
                 o.positionCS = TransformWorldToHClip(posWS);
-                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                o.uv = _SpriteUvRect.xy + input.uv * _SpriteUvRect.zw;
                 return o;
             }
             half frag(Varyings input) : SV_TARGET
@@ -207,7 +209,7 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 ComputeBillboardVertex(input.positionOS.xyz, posWS, nrmWS);
                 o.positionCS = TransformWorldToHClip(posWS);
                 o.normalWS = nrmWS;
-                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                o.uv = _SpriteUvRect.xy + input.uv * _SpriteUvRect.zw;
                 return o;
             }
             void frag(

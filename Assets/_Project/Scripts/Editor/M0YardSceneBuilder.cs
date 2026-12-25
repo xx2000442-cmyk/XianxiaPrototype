@@ -36,6 +36,9 @@ namespace Xianxia.Editor
             Transform envRoot = new GameObject("Environment").transform;
             Terrain terrain = BuildCliffAndDistantMountains(envRoot, mats.stone);
             BuildBambooClusters(envRoot, mats.bamboo, mats.bambooPole, terrain);
+            Light[] scenicLights = M0LandmarkPropsBuilder.BuildAll(
+                envRoot, terrain, mats.stone, mats.wood, mats.wallCap,
+                mats.wallPlaster, mats.roof, mats.emissiveCore, mats.bambooPole);
 
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
             var props = BuildInteriorProps(pavilion.root, mats);
@@ -56,6 +59,7 @@ namespace Xianxia.Editor
                 f1Built.floor1
             };
             SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, props.furnace, f1Built.upperLantern);
+            lightingCtrl.exteriorScenicLights = scenicLights;
             var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap);
 
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, props.furnace, profiles);

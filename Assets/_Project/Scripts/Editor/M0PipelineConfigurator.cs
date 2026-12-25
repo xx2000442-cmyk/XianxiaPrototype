@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Xianxia.Runtime;
 
 namespace Xianxia.Editor
 {
@@ -73,6 +74,14 @@ namespace Xianxia.Editor
             {
                 ssrFeature.afterOpaque = false;
                 EditorUtility.SetDirty(ssrFeature);
+            }
+
+            var volFeature = EnsureRendererFeature(
+                rendererData, typeof(XianxiaVolumetricFogFeature)) as XianxiaVolumetricFogFeature;
+            if (volFeature != null)
+            {
+                volFeature.shader = Shader.Find("Hidden/Xianxia/URP/VolumetricFog");
+                EditorUtility.SetDirty(volFeature);
             }
 
             EditorUtility.SetDirty(rendererData);
@@ -207,6 +216,30 @@ namespace Xianxia.Editor
             flare.bloomMip.overrideState = true;
             flare.bloomMip.value = 1;
             EditorUtility.SetDirty(flare);
+        }
+
+        public static void ConfigureVolumetricFogOverride(
+            VolumetricFogVolumeComponent vol,
+            float density, float heightDensity, float baseHeight, float heightFalloff,
+            float maxDist, int steps, float anisotropy, float sunScatter,
+            float ambientScatter, float noiseStrength, float localScatter, float maxOpacity)
+        {
+            vol.enabled.overrideState = true; vol.enabled.value = true;
+            vol.density.overrideState = true; vol.density.value = density;
+            vol.heightFogDensity.overrideState = true; vol.heightFogDensity.value = heightDensity;
+            vol.baseHeight.overrideState = true; vol.baseHeight.value = baseHeight;
+            vol.heightFalloff.overrideState = true; vol.heightFalloff.value = heightFalloff;
+            vol.maxDistance.overrideState = true; vol.maxDistance.value = maxDist;
+            vol.stepCount.overrideState = true; vol.stepCount.value = steps;
+            vol.anisotropy.overrideState = true; vol.anisotropy.value = anisotropy;
+            vol.sunScatterIntensity.overrideState = true; vol.sunScatterIntensity.value = sunScatter;
+            vol.ambientScatterIntensity.overrideState = true; vol.ambientScatterIntensity.value = ambientScatter;
+            vol.fogTint.overrideState = true; vol.fogTint.value = new Color(0.92f, 0.96f, 1.0f, 1f);
+            vol.noiseStrength.overrideState = true; vol.noiseStrength.value = noiseStrength;
+            vol.noiseScale.overrideState = true; vol.noiseScale.value = 0.045f;
+            vol.localLightScatter.overrideState = true; vol.localLightScatter.value = localScatter;
+            vol.maxFogOpacity.overrideState = true; vol.maxFogOpacity.value = maxOpacity;
+            EditorUtility.SetDirty(vol);
         }
 
         public static void BuildSceneProbes(Transform pavilion)

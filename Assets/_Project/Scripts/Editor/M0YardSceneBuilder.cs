@@ -230,6 +230,8 @@ namespace Xianxia.Editor
                 M0PipelineConfigurator.ConfigureSsrOverride(ssr, 0.85f, 0.22f, 0.36f);
                 var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
                 M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.08f);
+                var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0055f, 0.026f, -9f, 0.13f, 105f, 40, 0.72f, 1.25f, 0.24f, 0.36f, 0.55f, 0.65f);
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Bokeh;
                 dof.focusDistance.overrideState = true; dof.focusDistance.value = 5f;
@@ -262,6 +264,8 @@ namespace Xianxia.Editor
                 M0PipelineConfigurator.ConfigureSsrOverride(ssr, 0.92f, 0.18f, 0.32f);
                 var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
                 M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.05f);
+                var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0022f, 0.010f, -9f, 0.14f, 85f, 32, 0.65f, 0.90f, 0.12f, 0.25f, 0.85f, 0.42f);
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Gaussian;
                 dof.gaussianStart.overrideState = true; dof.gaussianStart.value = 32f;
@@ -281,6 +285,8 @@ namespace Xianxia.Editor
                 bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
                 bl.intensity.overrideState = true; bl.intensity.value = 0.30f;
                 bl.highQualityFiltering.overrideState = true; bl.highQualityFiltering.value = true;
+                var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0045f, 0.032f, -8f, 0.11f, 145f, 44, 0.74f, 1.45f, 0.28f, 0.40f, 0.45f, 0.72f);
                 var vig = AddOrGet<Vignette>(profile);
                 vig.intensity.overrideState = true; vig.intensity.value = 0.16f;
             });

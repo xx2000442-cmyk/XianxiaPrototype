@@ -80,6 +80,7 @@ $$d = \frac{H}{2 \cdot \tan(\text{FOV}/2)}$$
   - **层级计算 `SSR`（`Half` + 双边上采样 + `GaussianBlur` 粗糙度反射 + 接触硬化 + 时域稳定）**，自定义着色器 `DepthNormals` 打包 `_Smoothness` 至 Alpha 通道
   - **自定义着色器完整光栅化对齐**：`SharpBilinearCutawayLit` 与 `BillboardPixelSpriteLit` 支持 `_REFLECTION_PROBE_BLENDING / BOX_PROJECTION / ATLAS`、`_SCREEN_SPACE_REFLECTION`、`_LIGHT_LAYERS`、`ddx/ddy` **几何高光抗锯齿（Specular AA）**；新增剖切一致的 **`MotionVectors` Pass**（消除时域 GTAO/SSR 鬼影）与 **`Meta` Pass**
   - **多区域 HDR 盒投影反射探针（`256px`、`OnAwake`）**：1F 丹房 + 2F 书房 + 庭院三探针按重要性混合；配合 **54 点 `LightProbeGroup`** 为动态角色提供空间漫反射 GI
+  - **体积光与体积雾（`XianxiaVolumetricFogFeature` / URP 17.7 Render Graph）**：半分辨率 3D Raymarch 接入 4 级联主光阴影（Henyey-Greenstein 丁达尔神光）、指数高度谷雾与漂移雾絮、可见点/聚光灯体积光晕（实时读取 `UniversalLightData.visibleLights`）；经可分离深度感知双边模糊与最近深度双边上采样，以 `Blend One SrcAlpha` 原生合成至 4× MSAA HDR `activeColorTexture`（零全屏颜色拷贝、零全局纹理泄漏）。
   - **高质量 Bloom（`highQualityFiltering`）+ 克制 `ScreenSpaceLensFlare`** + SRP Batcher 兼容
 - **色调与色散**：室外与室内均采用 **`Neutral` + `SplitToning`（暗部冷灰、亮部暖琥珀）** 保留明亮清澈中午阳光与白盒层次。`ChromaticAberration` 常态压低至 **`0.00`**。
 - **三态独立 VolumeProfile 与室内外视觉区隔（M0 白盒阶段 → 正式资产阶段）**：

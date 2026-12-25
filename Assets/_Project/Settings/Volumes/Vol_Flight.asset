@@ -124,6 +124,64 @@ MonoBehaviour:
   bladeRotation:
     m_OverrideState: 0
     m_Value: 0
+--- !u!114 &-80539999478925547
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0634fa35824f8a242bf87d99869fa27a, type: 3}
+  m_Name: VolumetricFogVolumeComponent
+  m_EditorClassIdentifier: Xianxia.Runtime::Xianxia.Runtime.VolumetricFogVolumeComponent
+  active: 1
+  enabled:
+    m_OverrideState: 1
+    m_Value: 1
+  density:
+    m_OverrideState: 1
+    m_Value: 0.0045
+  heightFogDensity:
+    m_OverrideState: 1
+    m_Value: 0.032
+  baseHeight:
+    m_OverrideState: 1
+    m_Value: -8
+  heightFalloff:
+    m_OverrideState: 1
+    m_Value: 0.11
+  maxDistance:
+    m_OverrideState: 1
+    m_Value: 145
+  stepCount:
+    m_OverrideState: 1
+    m_Value: 44
+  anisotropy:
+    m_OverrideState: 1
+    m_Value: 0.74
+  sunScatterIntensity:
+    m_OverrideState: 1
+    m_Value: 1.45
+  ambientScatterIntensity:
+    m_OverrideState: 1
+    m_Value: 0.28
+  fogTint:
+    m_OverrideState: 1
+    m_Value: {r: 0.92, g: 0.96, b: 1, a: 1}
+  noiseStrength:
+    m_OverrideState: 1
+    m_Value: 0.4
+  noiseScale:
+    m_OverrideState: 1
+    m_Value: 0.045
+  localLightScatter:
+    m_OverrideState: 1
+    m_Value: 0.45
+  maxFogOpacity:
+    m_OverrideState: 1
+    m_Value: 0.72
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -140,3 +198,4 @@ MonoBehaviour:
   - {fileID: -582976696425467368}
   - {fileID: -6114228124432984941}
   - {fileID: -4021209651816741531}
+  - {fileID: -80539999478925547}

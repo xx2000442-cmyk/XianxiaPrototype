@@ -1,0 +1,176 @@
+#pragma kernel ScatterTreesAndBamboo
+#pragma kernel ScatterReeds
+
+#include "Assets/_Project/Art/Shaders/XianxiaWorldGen.hlsl"
+
+struct FloraInstance
+{
+    float3 pos;
+    float scale;
+    float yaw;
+    float tilt;
+    float snow;
+    float seed;
+};
+
+AppendStructuredBuffer<FloraInstance> _BufBroadleaf;
+AppendStructuredBuffer<FloraInstance> _BufPine;
+AppendStructuredBuffer<FloraInstance> _BufWillow;
+AppendStructuredBuffer<FloraInstance> _BufBamboo;
+AppendStructuredBuffer<FloraInstance> _BufReeds;
+
+int _GridRes;
+int2 _OriginCell;
+float _CellSize;
+float2 _OriginOffsetXZ;
+float3 _CameraPos;
+float4 _FrustumPlanes[6];
+float _MaxDist;
+float _FadeStart;
+
+float FloraHash21(float2 p)
+{
+    p = frac(p * float2(127.1, 311.7));
+    p += dot(p, p + 41.37);
+    return frac(p.x * p.y);
+}
+
+bool FloraInFrustum(float3 center, float radius)
+{
+    [unroll]
+    for (int i = 0; i < 6; i++)
+    {
+        if (dot(_FrustumPlanes[i].xyz, center) + _FrustumPlanes[i].w < -radius)
+            return false;
+    }
+    return true;
+}
+
+[numthreads(8, 8, 1)]
+void ScatterTreesAndBamboo(uint3 tid : SV_DispatchThreadID)
+{
+    if ((int)tid.x >= _GridRes || (int)tid.y >= _GridRes) return;
+    int2 cell = _OriginCell + int2(tid.xy);
+    float2 cf = float2(cell);
+    float h0 = FloraHash21(cf + float2(3.1, 7.7));
+    float h1 = FloraHash21(cf + float2(9.4, 2.3));
+    float h2 = FloraHash21(cf + float2(5.2, 11.8));
+    float h3 = FloraHash21(cf + float2(13.7, 4.1));
+
+    float2 logicalXZ = (cf + 0.14 + float2(h0, h1) * 0.72) * _CellSize;
+    if (length(logicalXZ) < 46.0) return;
+
+    float2 renderXZ = logicalXZ - _OriginOffsetXZ;
+    float dist = length(renderXZ - _CameraPos.xz);
+    if (dist > _MaxDist) return;
+
+    WorldSampleHLSL s = EvaluateWorldGen(logicalXZ);
+    if (s.pathMask > 0.25 || s.height < -1.8) return;
+
+    float hX = EvaluateWorldGen(logicalXZ + float2(1.5, 0.0)).height;
+    float hZ = EvaluateWorldGen(logicalXZ + float2(0.0, 1.5)).height;
+    float gx = (hX - s.height) / 1.5;
+    float gz = (hZ - s.height) / 1.5;
+    float ny = rsqrt(1.0 + gx * gx + gz * gz);
+
+    float3 renderPos = float3(renderXZ.x, s.height - 0.14, renderXZ.y);
+    if (!FloraInFrustum(renderPos + float3(0.0, 3.0, 0.0), 7.5)) return;
+
+    float distFade = 1.0 - smoothstep(_FadeStart, _MaxDist, dist);
+    if (distFade < 0.08) return;
+
+    float wM = s.weights.x, wB = s.weights.y, wP = s.weights.z, wW = s.weights.w;
+    float wS = s.wSnow;
+
+    FloraInstance inst;
+    inst.pos = renderPos;
+    inst.yaw = h1 * 6.2831853;
+    inst.tilt = (h0 - 0.5) * 0.08;
+    inst.snow = 0.0;
+    inst.seed = h3;
+
+    if (wB >= wM && wB >= wP && wB >= wW && wB >= wS && wB > 0.30 && ny > 0.76)
+    {
+        if (h2 < 0.62 * saturate(wB * 1.6))
+        {
+            inst.scale = lerp(0.95, 1.55, h3) * distFade;
+            inst.tilt = (h0 - 0.5) * 0.10;
+            _BufBamboo.Append(inst);
+        }
+    }
+    else if (wP >= wM && wP >= wB && wP >= wW && wP >= wS && wP > 0.28 && ny > 0.60 && s.height > 8.0)
+    {
+        if (h2 < 0.22 * saturate(wP * 1.7))
+        {
+            inst.scale = lerp(1.15, 1.78, h3) * distFade;
+            inst.snow = smoothstep(52.0, 74.0, s.height);
+            _BufPine.Append(inst);
+        }
+    }
+    else if (wS >= wM && wS >= wB && wS >= wP && wS >= wW && wS > 0.28 && ny > 0.70)
+    {
+        if (h2 < 0.20 * saturate(wS * 1.7))
+        {
+            inst.scale = lerp(1.15, 1.72, h3) * distFade;
+            inst.snow = saturate(0.72 + wS * 0.35);
+            _BufPine.Append(inst);
+        }
+    }
+    else if (wW >= wM && wW >= wB && wW >= wP && wW >= wS && wW > 0.28 && ny > 0.78 && s.height > -1.0)
+    {
+        if (h2 < 0.14 * saturate(wW * 1.8))
+        {
+            inst.scale = lerp(1.05, 1.55, h3) * distFade;
+            _BufWillow.Append(inst);
+        }
+    }
+    else if (wM > 0.30 && ny > 0.80)
+    {
+        if (h2 < 0.14 * saturate(wM * 1.5))
+        {
+            inst.scale = lerp(1.20, 1.75, h3) * distFade;
+            if (h3 > 0.78) _BufPine.Append(inst);
+            else _BufBroadleaf.Append(inst);
+        }
+    }
+}
+
+[numthreads(8, 8, 1)]
+void ScatterReeds(uint3 tid : SV_DispatchThreadID)
+{
+    if ((int)tid.x >= _GridRes || (int)tid.y >= _GridRes) return;
+    int2 cell = _OriginCell + int2(tid.xy);
+    float2 cf = float2(cell);
+    float h0 = FloraHash21(cf + float2(17.3, 6.1));
+    float h1 = FloraHash21(cf + float2(2.7, 19.4));
+    float h2 = FloraHash21(cf + float2(11.1, 8.8));
+    float h3 = FloraHash21(cf + float2(6.5, 14.9));
+
+    float2 logicalXZ = (cf + 0.15 + float2(h0, h1) * 0.70) * _CellSize;
+    if (length(logicalXZ) < 42.0) return;
+
+    float2 renderXZ = logicalXZ - _OriginOffsetXZ;
+    float dist = length(renderXZ - _CameraPos.xz);
+    if (dist > _MaxDist) return;
+
+    WorldSampleHLSL s = EvaluateWorldGen(logicalXZ);
+    if (s.pathMask > 0.20 || s.height < -1.8 || s.height > 6.5) return;
+
+    float reedMask = s.weights.w > 0.22 ? saturate(s.weights.w * 2.0) : (s.weights.y > 0.35 && s.height < 2.5 ? 0.55 : 0.0);
+    if (reedMask <= 0.01 || h2 >= 0.72 * reedMask) return;
+
+    float3 renderPos = float3(renderXZ.x, s.height - 0.06, renderXZ.y);
+    if (!FloraInFrustum(renderPos + float3(0.0, 0.9, 0.0), 2.5)) return;
+
+    float distFade = 1.0 - smoothstep(_FadeStart, _MaxDist, dist);
+    if (distFade < 0.08) return;
+
+    FloraInstance inst;
+    inst.pos = renderPos;
+    inst.scale = lerp(0.95, 1.55, h3) * distFade;
+    inst.yaw = h1 * 6.2831853;
+    inst.tilt = (h0 - 0.5) * 0.10;
+    inst.snow = 0.0;
+    inst.seed = h3;
+    _BufReeds.Append(inst);
+}

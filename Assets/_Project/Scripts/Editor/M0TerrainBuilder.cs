@@ -126,7 +126,62 @@ namespace Xianxia.Editor
             clip.cullCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/DistantClipmapCull.compute");
             clip.distantMaterial = distMat;
             clip.infiniteTerrain = mgr;
+
+            BuildBiomeFloraAndHerbs(go.transform, mgr);
             return mgr;
+        }
+
+        private static void BuildBiomeFloraAndHerbs(Transform parent, InfiniteTerrainManager mgr)
+        {
+            Shader floraSh = Shader.Find("Xianxia/URP/BiomePropIndirectLit");
+            if (floraSh == null) throw new System.Exception("Missing shader Xianxia/URP/BiomePropIndirectLit");
+            var meshes = M3InkTreeMeshGen.EnsureAll();
+            Mesh bambooCulmMesh = M3InkTreeMeshGen.EnsureBambooCulmMesh();
+
+            var floraGo = new GameObject("BiomeFloraIndirect");
+            floraGo.transform.SetParent(parent, false);
+            var flora = floraGo.AddComponent<BiomeFloraIndirectRenderer>();
+            flora.scatterCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/BiomeFloraScatter.compute");
+            flora.infiniteTerrain = mgr;
+            flora.trunkMesh = meshes.trunk; flora.broadleafCanopyMesh = meshes.broadleaf;
+            flora.pineCanopyMesh = meshes.pine; flora.willowCanopyMesh = meshes.willow;
+            flora.bambooCulmMesh = bambooCulmMesh; flora.bambooCrownMesh = meshes.bambooCrown;
+            flora.reedMesh = meshes.reed;
+
+            flora.barkMat = MakeFloraMat("Mat_FloraIndirect_Bark", floraSh, "ink_bark_trunk.png", false, 0.0f, 0.0f, 0.0f);
+            flora.broadleafMat = MakeFloraMat("Mat_FloraIndirect_Broadleaf", floraSh, "ink_leaf_broadleaf.png", true, 0.14f, 1.0f, 0.42f);
+            flora.pineMat = MakeFloraMat("Mat_FloraIndirect_Pine", floraSh, "ink_leaf_pine.png", true, 0.10f, 1.0f, 0.35f);
+            flora.willowMat = MakeFloraMat("Mat_FloraIndirect_Willow", floraSh, "ink_leaf_willow.png", true, 0.22f, 1.0f, 0.44f);
+            flora.bambooCulmMat = MakeFloraMat("Mat_FloraIndirect_BambooCulm", floraSh, "ink_bark_bamboo.png", false, 0.08f, 0.0f, 0.0f);
+            flora.bambooCrownMat = MakeFloraMat("Mat_FloraIndirect_BambooCrown", floraSh, "ink_leaf_bamboo.png", true, 0.18f, 1.0f, 0.42f);
+            flora.reedMat = MakeFloraMat("Mat_FloraIndirect_Reeds", floraSh, "ink_reeds_tall.png", true, 0.26f, 0.0f, 0.48f);
+
+            var herbGo = new GameObject("InfiniteBiomeHerbs");
+            herbGo.transform.SetParent(parent, false);
+            var spawner = herbGo.AddComponent<InfiniteBiomeHerbSpawner>();
+            spawner.infiniteTerrain = mgr;
+            spawner.stoneMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_StoneTile.mat");
+            spawner.lotusMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_Herb_herb_wood_lotus.mat");
+            spawner.dewMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_Herb_herb_water_dew.mat");
+            spawner.lingzhiMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_Herb_herb_fire_lingzhi.mat");
+            spawner.ginsengMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_Herb_herb_earth_ginseng.mat");
+        }
+
+        private static Material MakeFloraMat(string name, Shader sh, string texFile, bool clip, float wind, float vcolSway, float sss)
+        {
+            string p = $"Assets/_Project/Art/Materials/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); } else m.shader = sh;
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Project/Art/Textures/InkFoliage/{texFile}");
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_AlphaClip", clip ? 1f : 0f);
+            m.SetFloat("_Cutoff", 0.36f);
+            m.SetFloat("_WindStrength", wind);
+            m.SetFloat("_SwayFromVertexColor", vcolSway);
+            m.SetFloat("_TranslucencyStrength", sss);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         public static float SampleWorldHeight(Terrain terrain, float worldX, float worldZ)

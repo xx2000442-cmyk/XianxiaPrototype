@@ -23,14 +23,21 @@ namespace Xianxia.Editor
             );
         }
 
+        public static Mesh EnsureBambooCulmMesh() => SaveOrLoad("Mesh_InkBambooCulm.asset", BuildBambooCulm);
+
+        private static Mesh BuildBambooCulm()
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>();
+            AddTube(v, n, uv, c, t, Vector3.zero, new Vector3(0.14f, 5.40f, 0.06f), 0.13f, 0.08f, 0.10f, 6, 4);
+            AddTube(v, n, uv, c, t, new Vector3(0.32f, 0.0f, -0.18f), new Vector3(0.20f, 4.00f, -0.26f), 0.095f, 0.06f, 0.08f, 6, 3);
+            return FinalizeMesh(v, n, uv, c, t);
+        }
+
         private static Mesh SaveOrLoad(string file, System.Func<Mesh> gen)
         {
             string path = $"{MeshDir}/{file}";
             var m = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (m != null)
-            {
-                AssetDatabase.DeleteAsset(path);
-            }
+            if (m != null) return m;
             m = gen();
             m.name = Path.GetFileNameWithoutExtension(file);
             AssetDatabase.CreateAsset(m, path);

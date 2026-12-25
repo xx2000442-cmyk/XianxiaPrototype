@@ -46,6 +46,16 @@ namespace Xianxia.Runtime
             InteractableHighlightRegistry.Clear();
         }
 
+        public void RegisterInteractable(IInteractable item)
+        {
+            if (item != null && !_interactables.Contains(item)) _interactables.Add(item);
+        }
+
+        public void UnregisterInteractable(IInteractable item)
+        {
+            if (item != null) _interactables.Remove(item);
+        }
+
         public void ShowToast(string message, float duration = 2.6f)
         {
             ToastMessage = message;

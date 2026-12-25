@@ -71,14 +71,17 @@ $$d = \frac{H}{2 \cdot \tan(\text{FOV}/2)}$$
 
 ### 3.3 URP 17.7 渲染管线基线、三态 VolumeProfile 与描边
 
-- **PC 渲染管线优化基线（Forward+ / Render Graph）**：
+- **PC 现代光栅化渲染管线（URP 17.7 / Forward+ / Render Graph）**：
   - `HDR = true` + **`64-bit HDR` 缓冲 (`R16G16B16A16F`)** + **`HighDynamicRange` 调色 LUT**（消除天空与白盒渐变色带）
   - **`4× MSAA` + `SMAA High`** + 相机 `dithering = true` + `stopNaN = true`（锐利边缘且无 TAA 拖影）
-  - **主光阴影 `4096`** + `75m` 四级联 (`0.10 / 0.26 / 0.55`)，偏置收紧为 `DepthBias 0.05 / NormalBias 0.30`
-  - **关闭 `OpaqueTexture`**（零全屏无用颜色拷贝）+ 开启 **`Auto Depth Priming`**（消除 Forward+ 不透明过绘）
-  - **SSAO `High (12 Samples)`**（`Intensity 0.45 / DirectLightingStrength 0.08 / Radius 0.38`）
-  - **SRP Batcher 兼容** + `DynamicGI.UpdateEnvironment()` + 丹亭 **`OnAwake` 盒投影 ReflectionProbe**（零逐帧开销真实反射）
-- **色调与色散**：室外采用 **`ACES`** 压出《动物迷城》天台/庭院电影感高光与暗部；室内采用 **`Neutral` + `SplitToning`（暗部冷灰、亮部暖琥珀）** 保留高密度像素材质层次。`ChromaticAberration` 常态压低至 **`0.00~0.02`**。
+  - **主光阴影 `4096`** + `75m` 四级联 (`0.10 / 0.26 / 0.55`) + `SoftShadowQuality = High`（`DepthBias 0.04 / NormalBias 0.25`）+ **附加光阴影图集 `4096`**（避免多点光源同帧降分辨率）+ **`ScreenSpaceShadows`** 全分辨率屏幕空间定向阴影
+  - **关闭 `OpaqueTexture`**（零全屏无用颜色拷贝）+ 开启 **`Auto Depth Priming`** + **`NativeRenderPass`**（消除 Forward+ 不透明过绘）
+  - **Compute 时域 `GTAO`（`High` + `DepthPyramid` Hi-Z + 双边空间滤波）**，取代传统 Alchemy SSAO
+  - **层级计算 `SSR`（`Half` + 双边上采样 + `GaussianBlur` 粗糙度反射 + 接触硬化 + 时域稳定）**，自定义着色器 `DepthNormals` 打包 `_Smoothness` 至 Alpha 通道
+  - **自定义着色器完整光栅化对齐**：`SharpBilinearCutawayLit` 与 `BillboardPixelSpriteLit` 支持 `_REFLECTION_PROBE_BLENDING / BOX_PROJECTION / ATLAS`、`_SCREEN_SPACE_REFLECTION`、`_LIGHT_LAYERS`、`ddx/ddy` **几何高光抗锯齿（Specular AA）**；新增剖切一致的 **`MotionVectors` Pass**（消除时域 GTAO/SSR 鬼影）与 **`Meta` Pass**
+  - **多区域 HDR 盒投影反射探针（`256px`、`OnAwake`）**：1F 丹房 + 2F 书房 + 庭院三探针按重要性混合；配合 **54 点 `LightProbeGroup`** 为动态角色提供空间漫反射 GI
+  - **高质量 Bloom（`highQualityFiltering`）+ 克制 `ScreenSpaceLensFlare`** + SRP Batcher 兼容
+- **色调与色散**：室外与室内均采用 **`Neutral` + `SplitToning`（暗部冷灰、亮部暖琥珀）** 保留明亮清澈中午阳光与白盒层次。`ChromaticAberration` 常态压低至 **`0.00`**。
 - **三态独立 VolumeProfile 与室内外视觉区隔（M0 白盒阶段 → 正式资产阶段）**：
   - *M0 白盒纪律*：在玩法与光影验证期统一使用柔和素雅的建筑白盒材质（无程序噪点贴图），待核心手感与光影通过后再替换为正式 32-PPU 精致像素资产。
   - *室外（Outdoor）*：3D 现代光影 + 动态 **`Bokeh` 移轴景深**（实时对焦主角距离）+ 庭院斜射伪体积光束 + `SSAO Intensity 0.72`。

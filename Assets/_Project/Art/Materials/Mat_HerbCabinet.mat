@@ -37,7 +37,7 @@ Material:
     - _PixelSpecularPower: 28
     - _PixelSpecularSteps: 0
     - _PixelSpecularStrength: 0
-    - _Smoothness: 0.18
+    - _Smoothness: 0.34
     - _UseDitherCutaway: 0
     - _UseSharpBilinear: 0
     m_Colors:

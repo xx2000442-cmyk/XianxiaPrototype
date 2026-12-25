@@ -33,11 +33,11 @@ Material:
     - _Cull: 2
     - _Cutoff: 0.5
     - _ExteriorDimStrength: 1
-    - _Metallic: 0
+    - _Metallic: 0.05
     - _PixelSpecularPower: 28
     - _PixelSpecularSteps: 0
     - _PixelSpecularStrength: 0
-    - _Smoothness: 0.18
+    - _Smoothness: 0.36
     - _UseDitherCutaway: 0
     - _UseSharpBilinear: 0
     m_Colors:

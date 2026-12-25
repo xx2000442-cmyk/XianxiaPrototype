@@ -77,13 +77,7 @@ namespace Xianxia.Editor
 
         private static void EnsureUrpHdrAndShadows()
         {
-            UniversalRenderPipelineAsset urp = UniversalRenderPipeline.asset;
-            if (urp == null) return;
-            urp.supportsHDR = true;
-            urp.msaaSampleCount = 4;
-            urp.supportsCameraOpaqueTexture = false;
-            urp.shadowDistance = 75f;
-            EditorUtility.SetDirty(urp);
+            M0PipelineConfigurator.ConfigureModernRasterizationPipeline();
         }
 
         private static Light SetupLightingAndEnvironment()
@@ -92,10 +86,10 @@ namespace Xianxia.Editor
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1.0f, 0.975f, 0.925f);
-            sun.intensity = 1.85f;
+            sun.intensity = 1.95f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowBias = 0.04f;
-            sun.shadowNormalBias = 0.25f;
+            sun.shadowBias = 0.03f;
+            sun.shadowNormalBias = 0.22f;
             sunGo.transform.rotation = Quaternion.Euler(54f, -38f, 0f);
 
             Shader skyShader = Shader.Find("Skybox/Procedural");
@@ -113,9 +107,9 @@ namespace Xianxia.Editor
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.58f, 0.72f, 0.90f);
-            RenderSettings.ambientEquatorColor = new Color(0.68f, 0.72f, 0.76f);
-            RenderSettings.ambientGroundColor = new Color(0.48f, 0.45f, 0.41f);
+            RenderSettings.ambientSkyColor = new Color(0.50f, 0.68f, 0.92f);
+            RenderSettings.ambientEquatorColor = new Color(0.66f, 0.70f, 0.75f);
+            RenderSettings.ambientGroundColor = new Color(0.44f, 0.40f, 0.35f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.76f, 0.85f, 0.93f);
@@ -144,20 +138,20 @@ namespace Xianxia.Editor
             MaterialSet m;
             // M0 clean architectural whitebox palette (zero procedural noise textures).
             // Exterior surfaces receive gentle focal dimming (~56%) indoors while staying readable.
-            m.stone = MakeMat("Mat_StoneTile", cutShader, null, new Color(0.82f, 0.80f, 0.77f), 0.12f, 0f, false, false, 1.0f, Vector2.one);
-            m.roof = MakeMat("Mat_RoofTile", cutShader, null, new Color(0.29f, 0.35f, 0.42f), 0.18f, 0f, false, false, 1.0f, Vector2.one);
+            m.stone = MakeMat("Mat_StoneTile", cutShader, null, new Color(0.82f, 0.80f, 0.77f), 0.28f, 0f, false, false, 1.0f, Vector2.one);
+            m.roof = MakeMat("Mat_RoofTile", cutShader, null, new Color(0.29f, 0.35f, 0.42f), 0.36f, 0.05f, false, false, 1.0f, Vector2.one);
             m.cliff = MakeMat("Mat_CliffRock", cutShader, null, new Color(0.52f, 0.56f, 0.61f), 0.08f, 0f, false, false, 1.0f, Vector2.one);
             m.mountain = MakeMat("Mat_MountainHLOD", cutShader, null, new Color(0.54f, 0.63f, 0.72f), 0.05f, 0f, false, false, 1.0f, Vector2.one);
             m.bamboo = MakeMat("Mat_BambooLeaf", cutShader, null, new Color(0.39f, 0.58f, 0.37f), 0.14f, 0f, true, false, 1.0f, Vector2.one);
             m.bambooPole = MakeMat("Mat_BambooPole", cutShader, null, new Color(0.33f, 0.50f, 0.31f), 0.20f, 0f, true, false, 1.0f, Vector2.one);
 
             // Interior whitebox stays razor-crisp and bright.
-            m.wood = MakeMat("Mat_WoodFloor", cutShader, null, new Color(0.71f, 0.55f, 0.42f), 0.45f, 0f, false, false, 0f, Vector2.one);
-            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, null, new Color(0.95f, 0.93f, 0.90f), 0.10f, 0f, false, false, 0f, Vector2.one);
-            m.wallCap = MakeMat("Mat_WallCap", cutShader, null, new Color(0.20f, 0.22f, 0.25f), 0.15f, 0f, false, false, 0f, Vector2.one);
-            m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, null, new Color(0.46f, 0.36f, 0.26f), 0.45f, 0.65f, false, false, 0f, Vector2.one);
-            m.herbCabinet = MakeMat("Mat_HerbCabinet", cutShader, null, new Color(0.54f, 0.41f, 0.30f), 0.18f, 0f, false, false, 0f, Vector2.one);
-            m.crate = MakeMat("Mat_Crate", cutShader, null, new Color(0.74f, 0.61f, 0.46f), 0.16f, 0f, false, false, 0f, Vector2.one);
+            m.wood = MakeMat("Mat_WoodFloor", cutShader, null, new Color(0.71f, 0.55f, 0.42f), 0.56f, 0f, false, false, 0f, Vector2.one);
+            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, null, new Color(0.95f, 0.93f, 0.90f), 0.12f, 0f, false, false, 0f, Vector2.one);
+            m.wallCap = MakeMat("Mat_WallCap", cutShader, null, new Color(0.20f, 0.22f, 0.25f), 0.30f, 0f, false, false, 0f, Vector2.one);
+            m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, null, new Color(0.46f, 0.36f, 0.26f), 0.72f, 0.82f, false, false, 0f, Vector2.one);
+            m.herbCabinet = MakeMat("Mat_HerbCabinet", cutShader, null, new Color(0.54f, 0.41f, 0.30f), 0.34f, 0f, false, false, 0f, Vector2.one);
+            m.crate = MakeMat("Mat_Crate", cutShader, null, new Color(0.74f, 0.61f, 0.46f), 0.22f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore = MakeMat("Mat_FurnaceFire", cutShader, null, new Color(1f, 0.55f, 0.18f), 0.2f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore.SetColor("_EmissionColor", new Color(2.2f, 0.85f, 0.22f, 1f));
             m.cultivator = MakeMat("Mat_CultivatorWhitebox", cutShader, null, new Color(0.86f, 0.89f, 0.87f), 0.18f, 0f, false, false, 0f, Vector2.one);
@@ -223,8 +217,15 @@ namespace Xianxia.Editor
                 st.highlights.overrideState = true; st.highlights.value = new Color(0.52f, 0.51f, 0.49f);
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.15f;
-                bl.intensity.overrideState = true; bl.intensity.value = 0.25f;
-                bl.scatter.overrideState = true; bl.scatter.value = 0.60f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.22f;
+                bl.scatter.overrideState = true; bl.scatter.value = 0.62f;
+                bl.highQualityFiltering.overrideState = true; bl.highQualityFiltering.value = true;
+                var gtao = AddOrGet<ScreenSpaceAmbientOcclusionVolumeOverride>(profile);
+                M0PipelineConfigurator.ConfigureGtaoOverride(gtao, 0.55f, 0.60f, 0.12f, 32, 90f);
+                var ssr = AddOrGet<ScreenSpaceReflectionVolumeSettings>(profile);
+                M0PipelineConfigurator.ConfigureSsrOverride(ssr, 0.85f, 0.22f, 0.36f);
+                var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
+                M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.08f);
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Bokeh;
                 dof.focusDistance.overrideState = true; dof.focusDistance.value = 5f;
@@ -249,7 +250,14 @@ namespace Xianxia.Editor
                 st.highlights.overrideState = true; st.highlights.value = new Color(0.52f, 0.51f, 0.49f);
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.15f;
-                bl.intensity.overrideState = true; bl.intensity.value = 0.28f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.24f;
+                bl.highQualityFiltering.overrideState = true; bl.highQualityFiltering.value = true;
+                var gtao = AddOrGet<ScreenSpaceAmbientOcclusionVolumeOverride>(profile);
+                M0PipelineConfigurator.ConfigureGtaoOverride(gtao, 0.72f, 0.45f, 0.14f, 36, 75f);
+                var ssr = AddOrGet<ScreenSpaceReflectionVolumeSettings>(profile);
+                M0PipelineConfigurator.ConfigureSsrOverride(ssr, 0.92f, 0.18f, 0.32f);
+                var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
+                M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.05f);
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Gaussian;
                 dof.gaussianStart.overrideState = true; dof.gaussianStart.value = 32f;
@@ -268,6 +276,7 @@ namespace Xianxia.Editor
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
                 bl.intensity.overrideState = true; bl.intensity.value = 0.30f;
+                bl.highQualityFiltering.overrideState = true; bl.highQualityFiltering.value = true;
                 var vig = AddOrGet<Vignette>(profile);
                 vig.intensity.overrideState = true; vig.intensity.value = 0.16f;
             });
@@ -481,11 +490,13 @@ namespace Xianxia.Editor
             winGo.transform.LookAt(pavilion.TransformPoint(new Vector3(0f, 0.1f, 0.4f)));
             Light winSpot = winGo.AddComponent<Light>();
             winSpot.type = LightType.Spot;
-            winSpot.spotAngle = 64f;
+            winSpot.innerSpotAngle = 38f;
+            winSpot.spotAngle = 68f;
             winSpot.range = 14f;
             winSpot.color = new Color(1.0f, 0.88f, 0.64f);
             winSpot.intensity = 1.0f;
             winSpot.shadows = LightShadows.Soft;
+            if (upperLantern != null) upperLantern.shadows = LightShadows.Soft;
 
             GameObject cornerGo = new GameObject("IndoorCorner_LanternLight");
             cornerGo.transform.SetParent(pavilion, false);
@@ -621,16 +632,7 @@ namespace Xianxia.Editor
             trigger.player = player;
             trigger.benchFocusAnchor = furnaceAnchor;
 
-            GameObject rpGo = new GameObject("Pavilion_ReflectionProbe");
-            rpGo.transform.SetParent(pavilion, false);
-            rpGo.transform.localPosition = new Vector3(0f, 3.6f, 0f);
-            ReflectionProbe rp = rpGo.AddComponent<ReflectionProbe>();
-            rp.mode = ReflectionProbeMode.Realtime;
-            rp.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            rp.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-            rp.boxProjection = true;
-            rp.resolution = 128;
-            rp.size = new Vector3(10f, 9f, 9f);
+            M0PipelineConfigurator.BuildSceneProbes(pavilion);
             return trigger;
         }
 

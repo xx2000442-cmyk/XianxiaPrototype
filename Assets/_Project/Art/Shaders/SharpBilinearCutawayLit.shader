@@ -121,6 +121,13 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _LIGHT_LAYERS
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_REFLECTION
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
+            #pragma multi_compile _ _LIGHT_FALLOFF_QUADRATIC
+            #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
             #pragma multi_compile _ _EXPOSURE
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
@@ -181,18 +188,24 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 #endif
 
                 half extMask = saturate(_IndoorExteriorDim) * _ExteriorDimStrength;
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.normalWS = normalize(input.normalWS);
+
+                float3 dndu = ddx(inputData.normalWS);
+                float3 dndv = ddy(inputData.normalWS);
+                half normalVariance = saturate(0.25 * (dot(dndu, dndu) + dot(dndv, dndv)));
+                half rough = 1.0 - _Smoothness;
+                rough = sqrt(saturate(rough * rough + min(2.0 * normalVariance, 0.18)));
+
                 SurfaceData surfaceData = (SurfaceData)0;
                 surfaceData.albedo = tex.rgb;
                 surfaceData.alpha = 1.0;
                 surfaceData.metallic = _Metallic;
-                surfaceData.smoothness = _Smoothness;
+                surfaceData.smoothness = 1.0 - rough;
                 surfaceData.emission = _EmissionColor.rgb;
                 surfaceData.occlusion = 1.0;
                 surfaceData.normalTS = half3(0, 0, 1);
-
-                InputData inputData = (InputData)0;
-                inputData.positionWS = input.positionWS;
-                inputData.normalWS = normalize(input.normalWS);
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS, false);
                 inputData.shadowMask = half4(1, 1, 1, 1);
@@ -325,6 +338,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #pragma multi_compile _ _WRITE_SMOOTHNESS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -351,10 +365,91 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 #if defined(_ALPHATEST_ON)
                     clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
                 #endif
-                outNormalWS = half4(PackNormalWSToTexture(normalize(input.normalWS)), 0.0);
+                half smoothnessOut = 0.0;
+                #if defined(_WRITE_SMOOTHNESS)
+                    smoothnessOut = _Smoothness;
+                #endif
+                outNormalWS = half4(PackNormalWSToTexture(normalize(input.normalWS)), smoothnessOut);
                 #ifdef _WRITE_RENDERING_LAYERS
                     outRenderingLayers = EncodeMeshRenderingLayer();
                 #endif
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+            ColorMask RG
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex MVVert
+            #pragma fragment MVFrag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
+            struct Attributes
+            {
+                float4 positionOS  : POSITION;
+                float2 uv          : TEXCOORD0;
+                float3 positionOld : TEXCOORD4;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+            struct Varyings
+            {
+                float4 positionCS                 : SV_POSITION;
+                float4 positionCSNoJitter         : TEXCOORD0;
+                float4 previousPositionCSNoJitter : TEXCOORD1;
+                float3 positionWS                 : TEXCOORD2;
+                float2 uv                         : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+            Varyings MVVert(Attributes input)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, o);
+                VertexPositionInputs v = GetVertexPositionInputs(input.positionOS.xyz);
+                o.positionCS = v.positionCS;
+                o.positionWS = v.positionWS;
+                o.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, mul(UNITY_MATRIX_M, input.positionOS));
+                float4 prevPos = (unity_MotionVectorsParams.x == 1) ? float4(input.positionOld, 1.0) : input.positionOS;
+                o.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, mul(UNITY_PREV_MATRIX_M, prevPos));
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return o;
+            }
+            float4 MVFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
+                #endif
+                return float4(CalcNdcMotionVectorFromCsPositions(input.positionCSNoJitter, input.previousPositionCSNoJitter), 0.0, 0.0);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Meta"
+            Tags { "LightMode" = "Meta" }
+            Cull Off
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex UniversalVertexMeta
+            #pragma fragment MetaFrag
+            #pragma shader_feature EDITOR_VISUALIZATION
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/UniversalMetaPass.hlsl"
+            half4 MetaFrag(Varyings input) : SV_Target
+            {
+                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb;
+                MetaInput metaInput = (MetaInput)0;
+                metaInput.Albedo = albedo;
+                metaInput.Emission = _EmissionColor.rgb;
+                return UniversalFragmentMeta(input, metaInput);
             }
             ENDHLSL
         }

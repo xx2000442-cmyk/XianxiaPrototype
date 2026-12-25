@@ -78,7 +78,13 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_REFLECTION
             #pragma multi_compile _ _EXPOSURE
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
@@ -111,7 +117,13 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 return output;
             }
 
-            half4 frag(Varyings input) : SV_Target
+            void frag(
+                Varyings input,
+                out half4 outColor : SV_Target0
+                #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+                #endif
+            )
             {
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
                 clip(tex.a - _Cutoff);
@@ -136,7 +148,10 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
                     inputData, surfaceData, false, true, false, false, true, false, true);
                 color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
-                return half4(color.rgb, 1.0);
+                outColor = half4(color.rgb, 1.0);
+                #ifdef _WRITE_RENDERING_LAYERS
+                    outRenderingLayers = EncodeMeshRenderingLayer();
+                #endif
             }
             ENDHLSL
         }
@@ -180,6 +195,8 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #pragma multi_compile _ _WRITE_SMOOTHNESS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 normalWS : TEXCOORD1; };
@@ -193,11 +210,24 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return o;
             }
-            half4 frag(Varyings input) : SV_TARGET
+            void frag(
+                Varyings input,
+                out half4 outNormalWS : SV_Target0
+                #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+                #endif
+            )
             {
                 half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a;
                 clip(a - _Cutoff);
-                return half4(PackNormalWSToTexture(normalize(input.normalWS)), 0.0);
+                half smoothnessOut = 0.0;
+                #if defined(_WRITE_SMOOTHNESS)
+                    smoothnessOut = _Smoothness;
+                #endif
+                outNormalWS = half4(PackNormalWSToTexture(normalize(input.normalWS)), smoothnessOut);
+                #ifdef _WRITE_RENDERING_LAYERS
+                    outRenderingLayers = EncodeMeshRenderingLayer();
+                #endif
             }
             ENDHLSL
         }

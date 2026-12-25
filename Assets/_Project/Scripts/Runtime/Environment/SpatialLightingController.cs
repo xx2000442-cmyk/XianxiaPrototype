@@ -17,20 +17,20 @@ namespace Xianxia.Runtime
         public FurnaceLightFlicker furnaceFlicker;
 
         [Header("Outdoor Midday")]
-        public Color outdoorSky = new Color(0.58f, 0.72f, 0.90f);
-        public Color outdoorEquator = new Color(0.68f, 0.72f, 0.76f);
-        public Color outdoorGround = new Color(0.48f, 0.45f, 0.41f);
+        public Color outdoorSky = new Color(0.50f, 0.68f, 0.92f);
+        public Color outdoorEquator = new Color(0.66f, 0.70f, 0.75f);
+        public Color outdoorGround = new Color(0.44f, 0.40f, 0.35f);
         public Color outdoorFogColor = new Color(0.76f, 0.85f, 0.93f);
         public float outdoorFogDensity = 0.0038f;
-        public float outdoorSunIntensity = 1.85f;
+        public float outdoorSunIntensity = 1.95f;
 
         [Header("Indoor Bright Noon")]
-        public Color indoorSky = new Color(0.44f, 0.54f, 0.70f);
-        public Color indoorEquator = new Color(0.50f, 0.52f, 0.56f);
-        public Color indoorGround = new Color(0.36f, 0.33f, 0.30f);
+        public Color indoorSky = new Color(0.40f, 0.52f, 0.70f);
+        public Color indoorEquator = new Color(0.48f, 0.51f, 0.56f);
+        public Color indoorGround = new Color(0.34f, 0.30f, 0.26f);
         public Color indoorFogColor = new Color(0.64f, 0.73f, 0.82f);
         public float indoorFogDensity = 0.0038f;
-        public float indoorSunIntensity = 1.45f;
+        public float indoorSunIntensity = 1.55f;
 
         [Header("Local Light Intensities (Outdoor / Indoor)")]
         public Vector2 windowSpotRange = new Vector2(2.5f, 9.0f);

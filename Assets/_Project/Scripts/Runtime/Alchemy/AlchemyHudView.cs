@@ -13,9 +13,11 @@ namespace Xianxia.Runtime
     {
         public PlayerInteractionController interactor;
         public AlchemyFurnaceStation furnace;
+        public SpatialLightingController lighting;
 
         private Font _font;
-        private Text _inventoryText, _promptText, _toastText, _recipeInfoText, _statusText;
+        private Text _inventoryText, _promptText, _toastText, _recipeInfoText, _statusText, _controlsText;
+        private string _lastTimeLabel;
         private GameObject _promptPanel, _toastPanel, _furnacePanel;
         private Image _tempFill, _tempIdealBand, _pressureFill, _stabilityFill, _progressFill;
         private Text _tempLabel, _pressureLabel, _stabilityLabel, _progressLabel, _brewBtnLabel;
@@ -28,6 +30,11 @@ namespace Xianxia.Runtime
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             EnsureEventSystem();
             BuildCanvas();
+        }
+
+        private void Start()
+        {
+            if (lighting == null) lighting = FindAnyObjectByType<SpatialLightingController>();
         }
 
         private void EnsureEventSystem()
@@ -52,14 +59,16 @@ namespace Xianxia.Runtime
             canvasGo.AddComponent<GraphicRaycaster>();
             Transform root = canvasGo.transform;
 
-            var invBox = MakePanel("InventoryBox", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -24), new Vector2(280, 220), new Color(0.08f, 0.10f, 0.13f, 0.78f));
+            var ctrlBar = MakePanel("ControlsBar", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(610, 40), new Color(0.07f, 0.09f, 0.12f, 0.78f), true);
+            _controlsText = MakeText("ControlsTxt", ctrlBar, "时辰：正午（T 切换）  |  V 视角  |  Tab 御剑  |  Space/Ctrl 升降  |  [/] 圆窗", 16, TextAnchor.MiddleLeft, new Vector2(14, 0), new Vector2(582, 40), new Color(0.92f, 0.91f, 0.86f));
+            var invBox = MakePanel("InventoryBox", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -24), new Vector2(280, 220), new Color(0.08f, 0.10f, 0.13f, 0.78f), true);
             MakeText("InvTitle", invBox, "灵 囊", 22, TextAnchor.UpperLeft, new Vector2(16, -12), new Vector2(248, 30), new Color(0.98f, 0.85f, 0.45f));
             _inventoryText = MakeText("InvBody", invBox, "", 17, TextAnchor.UpperLeft, new Vector2(16, -46), new Vector2(248, 162), Color.white);
 
-            _promptPanel = MakePanel("PromptPanel", root, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 72), new Vector2(360, 48), new Color(0.06f, 0.08f, 0.11f, 0.82f)).gameObject;
+            _promptPanel = MakePanel("PromptPanel", root, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 72), new Vector2(360, 48), new Color(0.06f, 0.08f, 0.11f, 0.82f), true).gameObject;
             _promptText = MakeText("PromptTxt", _promptPanel.transform, "", 22, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(360, 48), new Color(1f, 0.92f, 0.58f), true);
 
-            _toastPanel = MakePanel("ToastPanel", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(560, 46), new Color(0.10f, 0.14f, 0.12f, 0.88f)).gameObject;
+            _toastPanel = MakePanel("ToastPanel", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(560, 46), new Color(0.10f, 0.14f, 0.12f, 0.88f), true).gameObject;
             _toastText = MakeText("ToastTxt", _toastPanel.transform, "", 21, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(540, 46), new Color(0.85f, 1f, 0.80f), true);
 
             BuildFurnacePanel(root);
@@ -67,7 +76,7 @@ namespace Xianxia.Runtime
 
         private void BuildFurnacePanel(Transform root)
         {
-            var panel = MakePanel("FurnacePanel", root, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-36, -20), new Vector2(540, 560), new Color(0.07f, 0.09f, 0.12f, 0.90f));
+            var panel = MakePanel("FurnacePanel", root, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-36, -20), new Vector2(540, 560), new Color(0.07f, 0.09f, 0.12f, 0.90f), true);
             _furnacePanel = panel.gameObject;
             MakeText("Title", panel, "青 铜 丹 炉 · 控 火 微 操", 24, TextAnchor.UpperCenter, new Vector2(0, -16), new Vector2(500, 34), new Color(1f, 0.85f, 0.42f));
 
@@ -111,6 +120,15 @@ namespace Xianxia.Runtime
 
         private void Update()
         {
+            if (_controlsText != null)
+            {
+                string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
+                if (label != _lastTimeLabel)
+                {
+                    _lastTimeLabel = label;
+                    _controlsText.text = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  Space/Ctrl 升降  |  [/] 圆窗";
+                }
+            }
             if (interactor == null) return;
             _inventoryText.text = $"{interactor.Inventory.BuildHerbsSummary(interactor.Config)}\n\n— 丹药 —\n{interactor.Inventory.BuildPillsSummary()}";
 
@@ -182,7 +200,7 @@ namespace Xianxia.Runtime
             _statusText.text = brewing ? $"当前火候：{s.Fire}" : (s != null && s.Outcome == AlchemyOutcome.Succeeded ? $"上次成丹：{PlayerInventory.QualityName(s.ResultQuality)}·{s.Recipe.displayName}" : (s != null && s.Outcome == AlchemyOutcome.Exploded ? "上次炼丹炸炉，请重新起炉" : "选定丹方后点击起炉"));
         }
 
-        private RectTransform MakePanel(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size, Color col)
+        private RectTransform MakePanel(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size, Color col, bool goldTopBar = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -191,6 +209,18 @@ namespace Xianxia.Runtime
             var rt = go.GetComponent<RectTransform>();
             rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = aMin;
             rt.anchoredPosition = pos; rt.sizeDelta = size;
+            if (goldTopBar)
+            {
+                var lineGo = new GameObject("GoldTopLine");
+                lineGo.transform.SetParent(go.transform, false);
+                var lineImg = lineGo.AddComponent<Image>();
+                lineImg.color = new Color(0.95f, 0.80f, 0.40f, 0.72f);
+                lineImg.raycastTarget = false;
+                var lrt = lineGo.GetComponent<RectTransform>();
+                lrt.anchorMin = new Vector2(0f, 1f); lrt.anchorMax = new Vector2(1f, 1f);
+                lrt.pivot = new Vector2(0.5f, 1f);
+                lrt.anchoredPosition = Vector2.zero; lrt.sizeDelta = new Vector2(0f, 2f);
+            }
             return rt;
         }
 

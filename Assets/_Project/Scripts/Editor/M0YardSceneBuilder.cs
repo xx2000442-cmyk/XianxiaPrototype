@@ -35,7 +35,7 @@ namespace Xianxia.Editor
 
             Transform envRoot = new GameObject("Environment").transform;
             Terrain terrain = BuildCliffAndDistantMountains(envRoot, mats.stone);
-            BuildBambooClusters(envRoot, mats.bamboo, mats.bambooPole, terrain);
+            BuildBambooClusters(envRoot, mats.bamboo, mats.bambooPole, mats.wallCap, terrain);
             Light[] scenicLights = M0LandmarkPropsBuilder.BuildAll(
                 envRoot, terrain, mats.stone, mats.wood, mats.wallCap,
                 mats.wallPlaster, mats.roof, mats.emissiveCore, mats.bambooPole);
@@ -60,7 +60,7 @@ namespace Xianxia.Editor
             };
             SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, props.furnace, f1Built.upperLantern);
             lightingCtrl.exteriorScenicLights = scenicLights;
-            var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap);
+            var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap, mats.bronze, mats.roof);
 
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, props.furnace, profiles);
             rigRefs.rig.playerController = playerRefs.controller;
@@ -232,7 +232,7 @@ namespace Xianxia.Editor
                 var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
                 M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.08f);
                 var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
-                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0055f, 0.026f, -9f, 0.13f, 105f, 40, 0.72f, 1.25f, 0.24f, 0.36f, 0.55f, 0.65f);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0075f, 0.032f, -6f, 0.12f, 115f, 40, 0.72f, 1.45f, 0.28f, 0.38f, 0.60f, 0.68f);
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Bokeh;
                 dof.focusDistance.overrideState = true; dof.focusDistance.value = 5f;
@@ -337,7 +337,7 @@ namespace Xianxia.Editor
             return terrain;
         }
 
-        private static void BuildBambooClusters(Transform parent, Material leafMat, Material poleMat, Terrain terrain)
+        private static void BuildBambooClusters(Transform parent, Material leafMat, Material poleMat, Material nodeMat, Terrain terrain)
         {
             Transform grp = new GameObject("BambooClusters").transform;
             grp.SetParent(parent, false);
@@ -355,24 +355,54 @@ namespace Xianxia.Editor
                 bool insideYard = Mathf.Abs(spots[i].x) <= 8.8f && Mathf.Abs(spots[i].y) <= 8.8f;
                 float groundY = insideYard ? 0f : M0TerrainBuilder.SampleWorldHeight(terrain, spots[i].x, spots[i].y);
                 Vector3 basePos = new Vector3(spots[i].x, groundY, spots[i].y);
+                float lean = (i % 2 == 0 ? 1f : -1f) * 3.5f;
 
-                GameObject stalk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                stalk.name = $"BambooPole_{i}";
-                stalk.transform.SetParent(grp, false);
-                stalk.transform.position = basePos + new Vector3(0f, 2.4f, 0f);
-                stalk.transform.localScale = new Vector3(0.18f, 2.4f, 0.18f);
-                stalk.GetComponent<Renderer>().sharedMaterial = poleMat;
+                var cluster = new GameObject($"BambooCluster_{i}").transform;
+                cluster.SetParent(grp, false);
+                cluster.position = basePos;
 
-                for (int q = 0; q < 2; q++)
+                var main = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                main.name = $"BambooPole_{i}";
+                main.transform.SetParent(cluster, false);
+                main.transform.localPosition = new Vector3(0f, 2.7f, 0f);
+                main.transform.localRotation = Quaternion.Euler(lean * 0.45f, i * 29f, lean);
+                main.transform.localScale = new Vector3(0.12f, 2.7f, 0.12f);
+                main.GetComponent<Renderer>().sharedMaterial = poleMat;
+
+                for (int r = 0; r < 3; r++)
                 {
-                    GameObject crown = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    crown.name = $"BambooCrown_{i}_{q}";
-                    crown.transform.SetParent(grp, false);
-                    crown.transform.position = basePos + new Vector3(q == 0 ? 0f : 0.45f, 4.15f + q * 0.55f, 0f);
-                    crown.transform.localScale = q == 0 ? new Vector3(2.2f, 0.55f, 1.8f) : new Vector3(1.5f, 0.42f, 1.3f);
-                    crown.transform.rotation = Quaternion.Euler(q * 6f, i * 28f + q * 35f, q == 0 ? 4f : -5f);
-                    Object.DestroyImmediate(crown.GetComponent<Collider>());
-                    crown.GetComponent<Renderer>().sharedMaterial = leafMat;
+                    var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    ring.name = $"BambooNode_{i}_{r}";
+                    ring.transform.SetParent(main.transform, false);
+                    ring.transform.localPosition = new Vector3(0f, -0.45f + r * 0.42f, 0f);
+                    ring.transform.localScale = new Vector3(1.30f, 0.015f, 1.30f);
+                    Object.DestroyImmediate(ring.GetComponent<Collider>());
+                    ring.GetComponent<Renderer>().sharedMaterial = nodeMat;
+                }
+
+                var sub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                sub.name = $"BambooSub_{i}";
+                sub.transform.SetParent(cluster, false);
+                sub.transform.localPosition = new Vector3(0.32f, 1.9f, -0.18f);
+                sub.transform.localRotation = Quaternion.Euler(-lean * 0.6f, i * 17f, -lean * 0.9f);
+                sub.transform.localScale = new Vector3(0.09f, 1.9f, 0.09f);
+                Object.DestroyImmediate(sub.GetComponent<Collider>());
+                sub.GetComponent<Renderer>().sharedMaterial = poleMat;
+
+                for (int f = 0; f < 6; f++)
+                {
+                    float ang = i * 31f + f * 60f;
+                    float rad = ang * Mathf.Deg2Rad;
+                    float fy = 3.25f + (f / 5f) * 2.0f;
+                    float droop = -16f - (f % 3) * 7f;
+                    var frond = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    frond.name = $"BambooFrond_{i}_{f}";
+                    frond.transform.SetParent(cluster, false);
+                    frond.transform.localPosition = new Vector3(Mathf.Cos(rad) * 0.72f, fy, Mathf.Sin(rad) * 0.72f);
+                    frond.transform.localRotation = Quaternion.Euler((f % 2 == 0 ? 1f : -1f) * 6f, -ang, droop);
+                    frond.transform.localScale = new Vector3(1.52f - (f % 2) * 0.22f, 0.045f, 0.32f);
+                    Object.DestroyImmediate(frond.GetComponent<Collider>());
+                    frond.GetComponent<Renderer>().sharedMaterial = leafMat;
                 }
             }
         }
@@ -528,44 +558,46 @@ namespace Xianxia.Editor
         }
 
         private static (Transform root, CultivatorController controller, PixelBillboardVisual visual) BuildCultivatorPlayer(
-            Material robeMat, Material skinMat, Material hairMat)
+            Material robeMat, Material skinMat, Material hairMat, Material bronzeMat, Material trimMat)
         {
             GameObject player = new GameObject("Cultivator_Player");
             player.transform.position = new Vector3(0f, 0.05f, -5.8f);
             CharacterController cc = player.AddComponent<CharacterController>();
-            cc.height = 1.6f;
-            cc.radius = 0.36f;
-            cc.center = new Vector3(0f, 0.8f, 0f);
-            cc.slopeLimit = 45f;
-            cc.stepOffset = 0.4f;
+            cc.height = 1.6f; cc.radius = 0.36f; cc.center = new Vector3(0f, 0.8f, 0f);
+            cc.slopeLimit = 45f; cc.stepOffset = 0.4f;
             CultivatorController ctrl = player.AddComponent<CultivatorController>();
 
-            GameObject pawn = new GameObject("WhiteboxPawn");
-            pawn.transform.SetParent(player.transform, false);
-            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body"; body.transform.SetParent(pawn.transform, false);
-            body.transform.localPosition = new Vector3(0f, 0.65f, 0f);
-            body.transform.localScale = new Vector3(0.56f, 0.65f, 0.50f);
-            Object.DestroyImmediate(body.GetComponent<Collider>());
-            Renderer bodyRen = body.GetComponent<Renderer>(); bodyRen.sharedMaterial = robeMat;
+            Transform pawn = new GameObject("WhiteboxPawn").transform;
+            pawn.SetParent(player.transform, false);
+            Renderer Part(PrimitiveType pt, string nm, Transform p, Vector3 pos, Vector3 scl, Quaternion rot, Material mat)
+            {
+                var g = GameObject.CreatePrimitive(pt); g.name = nm; g.transform.SetParent(p, false);
+                g.transform.localPosition = pos; g.transform.localScale = scl; g.transform.localRotation = rot;
+                Object.DestroyImmediate(g.GetComponent<Collider>());
+                var r = g.GetComponent<Renderer>(); r.sharedMaterial = mat; return r;
+            }
+            var sword = new GameObject("BackSword").transform;
+            sword.SetParent(pawn, false);
+            sword.localPosition = new Vector3(0.05f, 1.06f, -0.24f);
+            sword.localRotation = Quaternion.Euler(8f, 0f, -28f);
 
-            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            head.name = "Head"; head.transform.SetParent(pawn.transform, false);
-            head.transform.localPosition = new Vector3(0f, 1.44f, 0f);
-            head.transform.localScale = Vector3.one * 0.38f;
-            Object.DestroyImmediate(head.GetComponent<Collider>());
-            Renderer headRen = head.GetComponent<Renderer>(); headRen.sharedMaterial = skinMat;
+            Renderer[] parts =
+            {
+                Part(PrimitiveType.Cylinder, "RobeSkirt", pawn, new Vector3(0f, 0.36f, 0f), new Vector3(0.62f, 0.35f, 0.54f), Quaternion.identity, robeMat),
+                Part(PrimitiveType.Capsule, "Body", pawn, new Vector3(0f, 0.84f, 0f), new Vector3(0.52f, 0.44f, 0.44f), Quaternion.identity, robeMat),
+                Part(PrimitiveType.Cube, "ShoulderYoke", pawn, new Vector3(0f, 1.12f, 0f), new Vector3(0.56f, 0.095f, 0.36f), Quaternion.identity, trimMat),
+                Part(PrimitiveType.Cylinder, "WaistSash", pawn, new Vector3(0f, 0.69f, 0f), new Vector3(0.54f, 0.055f, 0.46f), Quaternion.identity, hairMat),
+                Part(PrimitiveType.Sphere, "Head", pawn, new Vector3(0f, 1.42f, 0f), Vector3.one * 0.33f, Quaternion.identity, skinMat),
+                Part(PrimitiveType.Sphere, "Topknot", pawn, new Vector3(0f, 1.64f, 0f), Vector3.one * 0.13f, Quaternion.identity, hairMat),
+                Part(PrimitiveType.Cylinder, "HairCrown", pawn, new Vector3(0f, 1.59f, 0f), new Vector3(0.18f, 0.04f, 0.18f), Quaternion.identity, bronzeMat),
+                Part(PrimitiveType.Cube, "SwordBlade", sword, Vector3.zero, new Vector3(0.055f, 1.14f, 0.022f), Quaternion.identity, skinMat),
+                Part(PrimitiveType.Cube, "SwordGuard", sword, new Vector3(0f, 0.56f, 0f), new Vector3(0.22f, 0.04f, 0.06f), Quaternion.identity, bronzeMat),
+                Part(PrimitiveType.Cylinder, "SwordHilt", sword, new Vector3(0f, 0.72f, 0f), new Vector3(0.04f, 0.14f, 0.04f), Quaternion.identity, hairMat)
+            };
 
-            GameObject knot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            knot.name = "Topknot"; knot.transform.SetParent(pawn.transform, false);
-            knot.transform.localPosition = new Vector3(0f, 1.66f, 0f);
-            knot.transform.localScale = Vector3.one * 0.16f;
-            Object.DestroyImmediate(knot.GetComponent<Collider>());
-            Renderer knotRen = knot.GetComponent<Renderer>(); knotRen.sharedMaterial = hairMat;
-
-            PixelBillboardVisual vis = pawn.AddComponent<PixelBillboardVisual>();
+            PixelBillboardVisual vis = pawn.gameObject.AddComponent<PixelBillboardVisual>();
             vis.controller = ctrl;
-            vis.whiteboxBodyRenderers = new[] { bodyRen, headRen, knotRen };
+            vis.whiteboxBodyRenderers = parts;
             return (player.transform, ctrl, vis);
         }
 

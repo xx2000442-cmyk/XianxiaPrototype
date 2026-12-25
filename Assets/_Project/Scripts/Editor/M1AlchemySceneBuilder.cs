@@ -79,49 +79,53 @@ namespace Xianxia.Editor
             var mat = GetOrCreateHerbMat($"Mat_Herb_{herbId}", shader, color);
 
             var basePad = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            basePad.name = "StemPad";
+            basePad.name = "MossBase";
             basePad.transform.SetParent(vis.transform, false);
-            basePad.transform.localPosition = new Vector3(0f, 0.08f, 0f);
-            basePad.transform.localScale = new Vector3(0.55f, 0.08f, 0.55f);
+            basePad.transform.localPosition = new Vector3(0f, 0.045f, 0f);
+            basePad.transform.localScale = new Vector3(0.56f, 0.045f, 0.56f);
             Object.DestroyImmediate(basePad.GetComponent<Collider>());
             basePad.GetComponent<Renderer>().sharedMaterial = stoneMat;
 
-            var bud = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            bud.name = "CrystalBud";
-            bud.transform.SetParent(vis.transform, false);
-            bud.transform.localPosition = new Vector3(0f, 0.44f, 0f);
-            bud.transform.localRotation = Quaternion.Euler(35f, 45f, 25f);
-            bud.transform.localScale = Vector3.one * 0.36f;
-            Object.DestroyImmediate(bud.GetComponent<Collider>());
-            var budRen = bud.GetComponent<Renderer>();
-            budRen.sharedMaterial = mat;
+            var stem = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            stem.name = "LotusStem";
+            stem.transform.SetParent(vis.transform, false);
+            stem.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+            stem.transform.localScale = new Vector3(0.055f, 0.17f, 0.055f);
+            Object.DestroyImmediate(stem.GetComponent<Collider>());
+            stem.GetComponent<Renderer>().sharedMaterial = stoneMat;
 
-            var leafA = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            leafA.name = "Leaf_A";
-            leafA.transform.SetParent(vis.transform, false);
-            leafA.transform.localPosition = new Vector3(-0.22f, 0.24f, 0.08f);
-            leafA.transform.localRotation = Quaternion.Euler(18f, 20f, 28f);
-            leafA.transform.localScale = new Vector3(0.46f, 0.08f, 0.18f);
-            Object.DestroyImmediate(leafA.GetComponent<Collider>());
-            var leafRenA = leafA.GetComponent<Renderer>();
-            leafRenA.sharedMaterial = mat;
+            var hl = new Renderer[6];
+            for (int p = 0; p < 5; p++)
+            {
+                float ang = p * 72f;
+                float rad = ang * Mathf.Deg2Rad;
+                var petal = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                petal.name = $"Petal_{p}";
+                petal.transform.SetParent(vis.transform, false);
+                petal.transform.localPosition = new Vector3(Mathf.Cos(rad) * 0.21f, 0.36f, Mathf.Sin(rad) * 0.21f);
+                petal.transform.localRotation = Quaternion.Euler(0f, -ang, 28f);
+                petal.transform.localScale = new Vector3(0.30f, 0.042f, 0.14f);
+                Object.DestroyImmediate(petal.GetComponent<Collider>());
+                hl[p] = petal.GetComponent<Renderer>();
+                hl[p].sharedMaterial = mat;
+            }
 
-            var leafB = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            leafB.name = "Leaf_B";
-            leafB.transform.SetParent(vis.transform, false);
-            leafB.transform.localPosition = new Vector3(0.22f, 0.22f, -0.06f);
-            leafB.transform.localRotation = Quaternion.Euler(-14f, -30f, -26f);
-            leafB.transform.localScale = new Vector3(0.42f, 0.08f, 0.16f);
-            Object.DestroyImmediate(leafB.GetComponent<Collider>());
-            var leafRenB = leafB.GetComponent<Renderer>();
-            leafRenB.sharedMaterial = mat;
+            var stamen = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stamen.name = "CrystalStamen";
+            stamen.transform.SetParent(vis.transform, false);
+            stamen.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            stamen.transform.localRotation = Quaternion.Euler(35f, 45f, 35f);
+            stamen.transform.localScale = Vector3.one * 0.15f;
+            Object.DestroyImmediate(stamen.GetComponent<Collider>());
+            hl[5] = stamen.GetComponent<Renderer>();
+            hl[5].sharedMaterial = mat;
 
             var node = go.AddComponent<SpiritHerbNode>();
             node.herbId = herbId;
             node.displayName = displayName;
             node.visualRoot = vis;
             node.highlightColor = new Color(color.r, color.g, color.b, 1f);
-            node.highlightRenderers = new[] { budRen, leafRenA, leafRenB };
+            node.highlightRenderers = hl;
         }
 
         private static Material GetOrCreateHerbMat(string matName, Shader shader, Color color)

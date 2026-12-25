@@ -121,7 +121,8 @@ Shader "Hidden/Xianxia/URP/VolumetricFog"
                 float startJitter = InterleavedGradientNoise(input.positionCS.xy) * stepLen;
 
                 float3 sunDir = normalize(_MainLightPosition.xyz);
-                float phase = min(HenyeyGreenstein(dot(rayDir, sunDir), _VolScatterParams.z), 2.2);
+                float fwdPhase = min(HenyeyGreenstein(dot(rayDir, sunDir), _VolScatterParams.z), 2.4);
+                float phase = lerp(0.18, fwdPhase, 0.72);
                 half3 sunColor = _MainLightColor.rgb * _VolScatterParams.w * phase;
                 half3 ambientColor = unity_FogColor.rgb * _VolFogTint.rgb * _VolExtraParams.x;
 

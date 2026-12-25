@@ -16,6 +16,7 @@ Shader "Hidden/Xianxia/URP/InteractOutline"
             #pragma vertex VertMask
             #pragma fragment FragMask
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; };
@@ -27,7 +28,15 @@ Shader "Hidden/Xianxia/URP/InteractOutline"
                 return o;
             }
 
-            half4 FragMask(Varyings input) : SV_Target { return half4(1, 1, 1, 1); }
+            half4 FragMask(Varyings input) : SV_Target
+            {
+                float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                float sceneDepth = SampleSceneDepth(screenUV);
+                float sceneEye = LinearEyeDepth(sceneDepth, _ZBufferParams);
+                float fragEye = LinearEyeDepth(input.positionCS.z, _ZBufferParams);
+                if (fragEye > sceneEye + 0.08) clip(-1.0);
+                return half4(1, 1, 1, 1);
+            }
             ENDHLSL
         }
 
@@ -61,23 +70,31 @@ Shader "Hidden/Xianxia/URP/InteractOutline"
                 return o;
             }
 
+            half SampleRingMax(float2 uv, float radius)
+            {
+                float2 s = _OutlineTexelSize.xy * radius;
+                float2 d = s * 0.70710678;
+                half m = 0.0;
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2( s.x, 0)).r);
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2(-s.x, 0)).r);
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2(0,  s.y)).r);
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2(0, -s.y)).r);
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2( d.x,  d.y)).r);
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2(-d.x,  d.y)).r);
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2( d.x, -d.y)).r);
+                m = max(m, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, uv + float2(-d.x, -d.y)).r);
+                return m;
+            }
+
             half4 FragComp(Varyings input) : SV_Target
             {
                 half c = SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv).r;
                 if (c > 0.5) clip(-1.0);
-
-                float2 stepUV = _OutlineTexelSize.xy * 2.2;
-                half n = 0.0;
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2( stepUV.x, 0)).r);
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2(-stepUV.x, 0)).r);
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2(0,  stepUV.y)).r);
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2(0, -stepUV.y)).r);
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2( stepUV.x,  stepUV.y) * 0.72).r);
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2(-stepUV.x,  stepUV.y) * 0.72).r);
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2( stepUV.x, -stepUV.y) * 0.72).r);
-                n = max(n, SAMPLE_TEXTURE2D_X(_OutlineMaskTex, sampler_OutlineMaskTex, input.uv + float2(-stepUV.x, -stepUV.y) * 0.72).r);
-                if (n < 0.5) clip(-1.0);
-                return _OutlineColor;
+                half inner = SampleRingMax(input.uv, 1.8);
+                half outer = SampleRingMax(input.uv, 3.4);
+                half alpha = saturate(max(inner * 0.92, outer * 0.36));
+                if (alpha < 0.02) clip(-1.0);
+                return half4(_OutlineColor.rgb, alpha * _OutlineColor.a);
             }
             ENDHLSL
         }

@@ -69,6 +69,22 @@ namespace Xianxia.Runtime
             float scaleY = 1f + wave * breathAmplitude;
             float scaleX = 1f - wave * (breathAmplitude * 0.45f);
 
+            bool isWhitebox = whiteboxBodyRenderers != null && whiteboxBodyRenderers.Length > 0;
+            if (isWhitebox)
+            {
+                if (controller != null && controller.FacingDirection.sqrMagnitude > 0.01f)
+                {
+                    Vector3 facing = new Vector3(controller.FacingDirection.x, 0f, controller.FacingDirection.y).normalized;
+                    Quaternion targetRot = Quaternion.LookRotation(facing, Vector3.up);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 1f - Mathf.Exp(-14f * Time.deltaTime));
+                }
+                transform.localScale = new Vector3(
+                    Mathf.Abs(_baseLocalScale.x) * scaleX,
+                    Mathf.Abs(_baseLocalScale.y) * scaleY,
+                    Mathf.Abs(_baseLocalScale.z));
+                return;
+            }
+
             float flipSign = 1f;
             if (controller != null && _mainCam != null)
             {

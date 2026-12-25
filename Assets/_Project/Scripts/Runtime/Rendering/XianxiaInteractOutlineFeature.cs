@@ -50,6 +50,7 @@ namespace Xianxia.Runtime
             if (m_Material != null) CoreUtils.Destroy(m_Material);
             if (m_Shader != null) m_Material = CoreUtils.CreateEngineMaterial(m_Shader);
             m_Pass = new OutlinePass { renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing };
+            m_Pass.ConfigureInput(ScriptableRenderPassInput.Depth);
         }
 
         protected override void Dispose(bool disposing)
@@ -118,9 +119,12 @@ namespace Xianxia.Runtime
                 using (var builder = renderGraph.AddRasterRenderPass<MaskPassData>("Interact Outline Mask", out var pd, profilingSampler))
                 {
                     pd.material = _material;
-                    builder.SetRenderAttachment(maskTex, 0, AccessFlags.WriteAll);
+                    if (resourceData.cameraDepthTexture.IsValid())
+                        builder.UseTexture(resourceData.cameraDepthTexture, AccessFlags.Read);
+                    builder.SetRenderAttachment(maskTex, 0, AccessFlags.Write);
                     builder.SetRenderFunc(static (MaskPassData data, RasterGraphContext ctx) =>
                     {
+                        ctx.cmd.ClearRenderTarget(false, true, Color.clear);
                         var list = InteractableHighlightRegistry.Targets;
                         for (int i = 0; i < list.Count; i++)
                         {

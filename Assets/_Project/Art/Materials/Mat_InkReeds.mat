@@ -29,19 +29,22 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _ArcBendMode: 1
     - _BendStrength: 1.15
     - _Cutoff: 0.32
     - _ExteriorDimStrength: 1
-    - _GrassWaveTint: 0.16
+    - _FluidBendScale: 1.2
+    - _GrassWaveTint: 0.24
     - _GroundBlendHeight: 0.28
     - _InkWashStrength: 0.4
     - _SkipVfaceFlip: 1
     - _Smoothness: 0.08
     - _SwayFromVertexColor: 0
-    - _TranslucencyStrength: 0.4
+    - _TipFlutterStrength: 0.16
+    - _TranslucencyStrength: 0.52
     - _UseSharpBilinear: 0
     - _WindSpeed: 1.45
-    - _WindStrength: 0.26
+    - _WindStrength: 0.22
     - _WindWaveScale: 0.18
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

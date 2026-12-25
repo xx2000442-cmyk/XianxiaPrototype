@@ -29,15 +29,18 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _ArcBendMode: 0
     - _BendStrength: 0.18
     - _Cutoff: 0.38
     - _ExteriorDimStrength: 1
+    - _FluidBendScale: 0.3
     - _GrassWaveTint: 0.08
     - _GroundBlendHeight: 0
     - _InkWashStrength: 0.52
     - _SkipVfaceFlip: 1
     - _Smoothness: 0.08
     - _SwayFromVertexColor: 1
+    - _TipFlutterStrength: 0.05
     - _TranslucencyStrength: 0.4
     - _UseSharpBilinear: 0
     - _WindSpeed: 1.25

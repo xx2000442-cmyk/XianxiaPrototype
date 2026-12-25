@@ -31,6 +31,11 @@ Shader "Xianxia/URP/PixelFoliageLit"
         _InkShadowTint("Ink Shadow Tint", Color) = (0.26, 0.34, 0.40, 1.0)
         _InkWashStrength("Ink Wash Shading Strength", Range(0.0, 1.0)) = 0.42
         _GrassWaveTint("Wind Wave Sun Shimmer", Range(0.0, 0.5)) = 0.14
+
+        [Header(Fluid Wind and Arc Bending)]
+        _ArcBendMode("Arc-Length Bend Mode (Reeds/Grass)", Float) = 1.0
+        _FluidBendScale("Fluid Wind Bend Scale", Range(0.0, 2.5)) = 1.0
+        _TipFlutterStrength("Plume Tip Flutter", Range(0.0, 0.5)) = 0.14
     }
 
     SubShader
@@ -71,6 +76,9 @@ Shader "Xianxia/URP/PixelFoliageLit"
             half4 _InkShadowTint;
             half _InkWashStrength;
             half _GrassWaveTint;
+            half _ArcBendMode;
+            half _FluidBendScale;
+            half _TipFlutterStrength;
         CBUFFER_END
 
         // Global uniforms outside UnityPerMaterial to preserve SRP Batcher + GPU Instancing compatibility.
@@ -78,6 +86,12 @@ Shader "Xianxia/URP/PixelFoliageLit"
         float _IndoorExteriorDim;
         float4 _FoliageInteractors[8]; // xyz = world pos, w = radius
         int _FoliageInteractorCount;
+
+        TEXTURE2D(_FluidWindTex);
+        SAMPLER(sampler_FluidWindTex);
+        TEXTURE2D(_FluidWindPrevTex);
+        float4 _FluidWindBounds; // xy = minXZ, zw = invSizeXZ
+        float _FluidWindActive;
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -97,18 +111,35 @@ Shader "Xianxia/URP/PixelFoliageLit"
             return (fl + sharp) * texelSize.xy;
         }
 
-        float3 ComputeFoliageDisplacementWS(float3 posWS, float weight, float timeSec)
+        float3 ComputeFoliageWorldPosAndGust(
+            float3 positionOS, float uvY, float swayMask, float timeSec,
+            float4x4 objToWorld, bool usePrevFluid,
+            out float outGust, out float2 outBendDir, out float outBendMag)
         {
-            if (weight <= 1e-4) return float3(0.0, 0.0, 0.0);
+            float3 rootWS = mul(objToWorld, float4(0.0, 0.0, 0.0, 1.0)).xyz;
+            float3 posWS = mul(objToWorld, float4(positionOS, 1.0)).xyz;
+            outGust = 0.0;
+            outBendDir = float2(1.0, 0.0);
+            outBendMag = 0.0;
+            if (swayMask <= 1e-4 && _ArcBendMode <= 0.5) return posWS;
 
-            float3 globalWS = posWS + _WorldOriginOffset.xyz;
             float2 windDir = normalize(_WindDirection.xz + float2(1e-4, 0.0));
+            float3 globalWS = posWS + _WorldOriginOffset.xyz;
             float phase = dot(globalWS.xz, windDir) * _WindWaveScale + timeSec * _WindSpeed;
             float gust = sin(phase) * 0.65 + sin(phase * 2.13 + globalWS.z * 0.37) * 0.35;
-            float3 disp = float3(windDir.x, 0.0, windDir.y) * (gust * _WindStrength * weight);
-            disp.y -= abs(gust) * _WindStrength * 0.18 * weight;
+            float2 anWind = windDir * (gust * _WindStrength);
 
-            // Player / flying sword / sword-qi radial bending
+            float2 fluidUV = (rootWS.xz - _FluidWindBounds.xy) * _FluidWindBounds.zw;
+            float edgeFade = saturate(min(min(fluidUV.x, 1.0 - fluidUV.x), min(fluidUV.y, 1.0 - fluidUV.y)) * 12.0) * saturate(_FluidWindActive);
+            float4 fluid = float4(0.0, 0.0, 0.0, 0.0);
+            if (edgeFade > 1e-3)
+            {
+                fluid = usePrevFluid
+                    ? SAMPLE_TEXTURE2D_LOD(_FluidWindPrevTex, sampler_FluidWindTex, fluidUV, 0)
+                    : SAMPLE_TEXTURE2D_LOD(_FluidWindTex, sampler_FluidWindTex, fluidUV, 0);
+            }
+            float2 bendXZ = lerp(anWind, fluid.xy * _FluidBendScale, edgeFade);
+
             int count = min(_FoliageInteractorCount, 8);
             [unroll]
             for (int i = 0; i < 8; i++)
@@ -116,15 +147,43 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 if (i >= count) break;
                 float4 inter = _FoliageInteractors[i];
                 float rad = max(inter.w, 0.01);
-                float3 delta = posWS - inter.xyz;
+                float3 delta = rootWS - inter.xyz;
                 float dist = length(delta);
                 float influence = saturate(1.0 - dist / rad);
                 influence *= influence;
                 float2 pushXZ = normalize(delta.xz + float2(1e-4, 1e-4));
-                disp.xz += pushXZ * (influence * _BendStrength * weight);
-                disp.y -= influence * _BendStrength * 0.45 * weight;
+                bendXZ += pushXZ * (influence * _BendStrength * 0.95);
             }
-            return disp;
+
+            float bendMag = length(bendXZ);
+            float2 bendDir = bendMag > 1e-4 ? bendXZ / bendMag : windDir;
+            outBendDir = bendDir;
+            outBendMag = bendMag;
+
+            if (_ArcBendMode > 0.5)
+            {
+                float3 relWS = posWS - rootWS;
+                float h = max(relWS.y, 0.0);
+                float t = saturate(uvY);
+                float maxAngle = 1.22 * (1.0 - exp(-bendMag * 0.95));
+                float theta = maxAngle * pow(t, 1.32);
+                float arcHoriz = (theta > 1e-3) ? (h * (1.0 - cos(theta)) / theta) : (0.5 * h * theta);
+                float arcVert = (theta > 1e-3) ? (h * sin(theta) / theta) : (h * (1.0 - theta * theta * 0.1666667));
+                float flutterPhase = timeSec * (4.5 + bendMag * 4.2) + dot(rootWS.xz, float2(1.73, 2.41));
+                float flutterAmp = _TipFlutterStrength * (0.25 + bendMag * 0.65 + length(fluid.zw) * 0.25) * pow(t, 2.2);
+                float2 perpDir = float2(-bendDir.y, bendDir.x);
+                float2 flutterXZ = (bendDir * sin(flutterPhase) + perpDir * cos(flutterPhase * 1.31) * 0.55) * flutterAmp;
+                float xzSquash = lerp(1.0, 0.85, saturate(theta * 0.5));
+                posWS = rootWS + float3(relWS.x * xzSquash, arcVert, relWS.z * xzSquash)
+                    + float3(bendDir.x * arcHoriz + flutterXZ.x, 0.0, bendDir.y * arcHoriz + flutterXZ.y);
+                outGust = saturate(bendMag * 0.72 + length(fluid.zw) * 0.28) * swayMask;
+            }
+            else
+            {
+                posWS += float3(bendXZ.x, -bendMag * 0.14, bendXZ.y) * (swayMask * 0.45);
+                outGust = saturate(bendMag * 0.5) * swayMask;
+            }
+            return posWS;
         }
         ENDHLSL
 
@@ -177,17 +236,20 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
 
                 float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
-                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
-                float2 wDir = normalize(_WindDirection.xz + float2(1e-4, 0.0));
-                float wPhase = dot((posWS + _WorldOriginOffset.xyz).xz, wDir) * _WindWaveScale + _Time.y * _WindSpeed;
-                posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
+                float gustVal, bendMag; float2 bendDir;
+                float3 posWS = ComputeFoliageWorldPosAndGust(
+                    input.positionOS.xyz, input.uv.y, swayMask, _Time.y,
+                    UNITY_MATRIX_M, false, gustVal, bendDir, bendMag);
+
+                float3 nrmWS = TransformObjectToWorldNormal(input.normalOS);
+                nrmWS = normalize(nrmWS + float3(bendDir.x, -0.18 * saturate(bendMag), bendDir.y) * (min(bendMag * 0.45, 0.55) * saturate(input.uv.y) * _ArcBendMode));
 
                 o.positionWS = posWS;
                 o.positionCS = TransformWorldToHClip(posWS);
-                o.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                o.normalWS = nrmWS;
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 o.swayMask = input.uv.y;
-                o.waveGust = saturate(sin(wPhase) * 0.5 + 0.5) * swayMask;
+                o.waveGust = gustVal;
                 o.vertexSH = SampleSHVertex(o.normalWS);
                 return o;
             }
@@ -291,8 +353,10 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
                 float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
-                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
-                posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
+                float gustVal, bendMag; float2 bendDir;
+                float3 posWS = ComputeFoliageWorldPosAndGust(
+                    input.positionOS.xyz, input.uv.y, swayMask, _Time.y,
+                    UNITY_MATRIX_M, false, gustVal, bendDir, bendMag);
                 float3 nrmWS = TransformObjectToWorldNormal(input.normalOS);
                 o.positionCS = TransformWorldToHClip(ApplyShadowBias(posWS, nrmWS, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -336,8 +400,10 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
                 float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
-                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
-                posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
+                float gustVal, bendMag; float2 bendDir;
+                float3 posWS = ComputeFoliageWorldPosAndGust(
+                    input.positionOS.xyz, input.uv.y, swayMask, _Time.y,
+                    UNITY_MATRIX_M, false, gustVal, bendDir, bendMag);
                 o.positionCS = TransformWorldToHClip(posWS);
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return o;
@@ -377,8 +443,10 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
                 float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
-                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
-                posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
+                float gustVal, bendMag; float2 bendDir;
+                float3 posWS = ComputeFoliageWorldPosAndGust(
+                    input.positionOS.xyz, input.uv.y, swayMask, _Time.y,
+                    UNITY_MATRIX_M, false, gustVal, bendDir, bendMag);
                 o.positionCS = TransformWorldToHClip(posWS);
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
@@ -447,10 +515,13 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
                 float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
-                float3 currWS = TransformObjectToWorld(input.positionOS.xyz);
-                currWS += ComputeFoliageDisplacementWS(currWS, swayMask, _Time.y);
-                float3 prevWS = mul(UNITY_PREV_MATRIX_M, input.positionOS).xyz;
-                prevWS += ComputeFoliageDisplacementWS(prevWS, swayMask, _Time.y - unity_DeltaTime.x);
+                float g0, g1, bm0, bm1; float2 bd0, bd1;
+                float3 currWS = ComputeFoliageWorldPosAndGust(
+                    input.positionOS.xyz, input.uv.y, swayMask, _Time.y,
+                    UNITY_MATRIX_M, false, g0, bd0, bm0);
+                float3 prevWS = ComputeFoliageWorldPosAndGust(
+                    input.positionOS.xyz, input.uv.y, swayMask, _Time.y - unity_DeltaTime.x,
+                    UNITY_PREV_MATRIX_M, true, g1, bd1, bm1);
 
                 o.positionCS = TransformWorldToHClip(currWS);
                 o.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(currWS, 1.0));

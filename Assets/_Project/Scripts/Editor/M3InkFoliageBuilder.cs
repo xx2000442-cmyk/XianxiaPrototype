@@ -13,7 +13,7 @@ namespace Xianxia.Editor
         private const string MatDir = "Assets/_Project/Art/Materials";
         private const string DataPath = "Assets/_Project/Art/Terrain/InkGrassSeaData.asset";
 
-        public static void BuildAll(Transform envRoot, Terrain terrain, Material fallbackNodeMat)
+        public static FluidWindFieldController BuildAll(Transform envRoot, Terrain terrain, Material fallbackNodeMat)
         {
             var meshes = M3InkTreeMeshGen.EnsureAll();
             var mats = EnsureMaterials();
@@ -28,11 +28,16 @@ namespace Xianxia.Editor
             sea.reedMat = mats.reed; sea.shrubMat = mats.shrub;
             sea.castShadows = ShadowCastingMode.Off; sea.receiveShadows = true;
 
+            var windCtrl = seaGo.AddComponent<FluidWindFieldController>();
+            windCtrl.fluidCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/_Project/Art/Shaders/FluidWind2D.compute");
+
             var forest = new GameObject("InkWashForest").transform;
             forest.SetParent(envRoot, false);
             PlaceHeroTrees(forest, terrain, meshes.trunk, meshes.broadleaf, meshes.willow, meshes.pine, mats.trunk, mats.leafBroad, mats.leafWillow, mats.leafPine);
             PlaceBambooGroves(forest, terrain, meshes.bambooCrown, mats.culm, mats.leafBamboo, fallbackNodeMat);
             BuildMeadowBreezeMotes(forest);
+            windCtrl.chaffParticles = BuildFluidWindChaff(forest);
+            return windCtrl;
         }
 
         private struct FolMats { public Material grass, flower, reed, shrub, leafBroad, leafPine, leafWillow, leafBamboo, trunk, culm; }
@@ -44,14 +49,14 @@ namespace Xianxia.Editor
             Color rootTint = new Color(0.76f, 0.81f, 0.72f);
             Color inkShd = new Color(0.30f, 0.38f, 0.42f);
             FolMats m;
-            m.grass = MakeFolMat("Mat_InkGrass", folSh, "ink_grass_tuft.png", 0.34f, false, 0.20f, 1.55f, 0.95f, 0.36f, 0.14f, rootTint, inkShd);
-            m.flower = MakeFolMat("Mat_InkGrassFlower", folSh, "ink_grass_flower.png", 0.34f, false, 0.22f, 1.60f, 0.95f, 0.34f, 0.14f, rootTint, inkShd);
-            m.reed = MakeFolMat("Mat_InkReeds", folSh, "ink_reeds_tall.png", 0.32f, false, 0.26f, 1.45f, 1.15f, 0.40f, 0.16f, rootTint, inkShd);
-            m.shrub = MakeFolMat("Mat_InkShrub", folSh, "ink_root_shrub.png", 0.36f, false, 0.10f, 1.25f, 0.55f, 0.42f, 0.06f, rootTint, inkShd);
-            m.leafBroad = MakeFolMat("Mat_InkLeafBroadleaf", folSh, "ink_leaf_broadleaf.png", 0.38f, true, 0.14f, 1.25f, 0.18f, 0.52f, 0.08f, Color.white, inkShd);
-            m.leafPine = MakeFolMat("Mat_InkLeafPine", folSh, "ink_leaf_pine.png", 0.38f, true, 0.10f, 1.10f, 0.12f, 0.48f, 0.05f, Color.white, new Color(0.22f, 0.30f, 0.34f));
-            m.leafWillow = MakeFolMat("Mat_InkLeafWillow", folSh, "ink_leaf_willow.png", 0.36f, true, 0.22f, 1.35f, 0.25f, 0.46f, 0.09f, Color.white, inkShd);
-            m.leafBamboo = MakeFolMat("Mat_InkLeafBamboo", folSh, "ink_leaf_bamboo.png", 0.36f, true, 0.18f, 1.45f, 0.22f, 0.44f, 0.08f, Color.white, new Color(0.24f, 0.34f, 0.32f));
+            m.grass = MakeFolMat("Mat_InkGrass", folSh, "ink_grass_tuft.png", 0.34f, false, 0.20f, 1.55f, 0.95f, 0.36f, 0.18f, rootTint, inkShd, 1f, 0.92f, 0.10f, 0.40f);
+            m.flower = MakeFolMat("Mat_InkGrassFlower", folSh, "ink_grass_flower.png", 0.34f, false, 0.22f, 1.60f, 0.95f, 0.34f, 0.18f, rootTint, inkShd, 1f, 0.95f, 0.12f, 0.40f);
+            m.reed = MakeFolMat("Mat_InkReeds", folSh, "ink_reeds_tall.png", 0.32f, false, 0.22f, 1.45f, 1.15f, 0.40f, 0.24f, rootTint, inkShd, 1f, 1.20f, 0.16f, 0.52f);
+            m.shrub = MakeFolMat("Mat_InkShrub", folSh, "ink_root_shrub.png", 0.36f, false, 0.10f, 1.25f, 0.55f, 0.42f, 0.06f, rootTint, inkShd, 1f, 0.35f, 0.04f, 0.40f);
+            m.leafBroad = MakeFolMat("Mat_InkLeafBroadleaf", folSh, "ink_leaf_broadleaf.png", 0.38f, true, 0.14f, 1.25f, 0.18f, 0.52f, 0.08f, Color.white, inkShd, 0f, 0.30f, 0.05f, 0.40f);
+            m.leafPine = MakeFolMat("Mat_InkLeafPine", folSh, "ink_leaf_pine.png", 0.38f, true, 0.10f, 1.10f, 0.12f, 0.48f, 0.05f, Color.white, new Color(0.22f, 0.30f, 0.34f), 0f, 0.30f, 0.05f, 0.40f);
+            m.leafWillow = MakeFolMat("Mat_InkLeafWillow", folSh, "ink_leaf_willow.png", 0.36f, true, 0.22f, 1.35f, 0.25f, 0.46f, 0.09f, Color.white, inkShd, 0f, 0.30f, 0.05f, 0.40f);
+            m.leafBamboo = MakeFolMat("Mat_InkLeafBamboo", folSh, "ink_leaf_bamboo.png", 0.36f, true, 0.18f, 1.45f, 0.22f, 0.44f, 0.08f, Color.white, new Color(0.24f, 0.34f, 0.32f), 0f, 0.30f, 0.05f, 0.40f);
             m.trunk = MakeBarkMat("Mat_InkTreeBark", cutSh, "ink_bark_trunk.png", new Color(0.95f, 0.92f, 0.88f));
             m.culm = MakeBarkMat("Mat_InkBambooCulm", cutSh, "ink_bark_bamboo.png", new Color(0.92f, 0.96f, 0.90f));
             return m;
@@ -74,7 +79,8 @@ namespace Xianxia.Editor
         }
 
         private static Material MakeFolMat(string nm, Shader sh, string texFile, float cutoff, bool vcolSway, float windStr, float windSpd,
-            float bend, float inkStr, float waveTint, Color gndCol, Color inkShd)
+            float bend, float inkStr, float waveTint, Color gndCol, Color inkShd,
+            float arcBend, float fluidScale, float tipFlutter, float translucency)
         {
             string p = $"{MatDir}/{nm}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
@@ -87,7 +93,8 @@ namespace Xianxia.Editor
             m.SetFloat("_InkWashStrength", inkStr); m.SetColor("_InkShadowTint", inkShd);
             m.SetFloat("_GrassWaveTint", waveTint); m.SetColor("_GroundBlendColor", gndCol);
             m.SetFloat("_GroundBlendHeight", vcolSway ? 0f : 0.28f);
-            m.SetFloat("_TranslucencyStrength", 0.40f); m.SetColor("_TranslucencyColor", new Color(0.76f, 0.90f, 0.68f));
+            m.SetFloat("_TranslucencyStrength", translucency); m.SetColor("_TranslucencyColor", new Color(0.76f, 0.90f, 0.68f));
+            m.SetFloat("_ArcBendMode", arcBend); m.SetFloat("_FluidBendScale", fluidScale); m.SetFloat("_TipFlutterStrength", tipFlutter);
             m.SetFloat("_ExteriorDimStrength", 1f);
             EditorUtility.SetDirty(m); return m;
         }
@@ -159,6 +166,29 @@ namespace Xianxia.Editor
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(58f, 8f, 52f);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.x = 1.6f; vel.y = -0.35f; vel.z = 0.7f;
             var r = ps.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_VfxAdditiveGlow.mat"); r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private static ParticleSystem BuildFluidWindChaff(Transform root)
+        {
+            string matPath = MatDir + "/Mat_FluidWindChaff.mat";
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, matPath); } else mat.shader = sh;
+            mat.SetColor("_BaseColor", new Color(0.46f, 0.42f, 0.34f, 0.85f));
+            EditorUtility.SetDirty(mat);
+
+            var go = new GameObject("FluidWindChaff"); go.transform.SetParent(root, false); go.transform.position = new Vector3(-22f, 2.2f, 0f);
+            var ps = go.AddComponent<ParticleSystem>(); var main = ps.main;
+            main.loop = true; main.prewarm = true; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 180; main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 7f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 2.8f); main.startSize = new ParticleSystem.MinMaxCurve(0.055f, 0.115f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.36f, 0.33f, 0.27f, 0.82f), new Color(0.68f, 0.62f, 0.48f, 0.78f));
+            var em = ps.emission; em.rateOverTime = 36f;
+            var shMod = ps.shape; shMod.shapeType = ParticleSystemShapeType.Box; shMod.scale = new Vector3(36f, 4.0f, 36f);
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.08f; r.lengthScale = 1.9f;
+            r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            return ps;
         }
     }
 }

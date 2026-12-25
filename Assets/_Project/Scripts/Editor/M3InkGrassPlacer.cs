@@ -54,13 +54,24 @@ namespace Xianxia.Editor
                 float rad = Mathf.Lerp(14.5f, 52f, Mathf.Pow((float)rng.NextDouble(), 0.75f));
                 TryAdd(flower, Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 1.00f, 1.55f, 1.0f);
             }
-            // Tall reeds clustered gracefully near the West pond edge and willow groves.
-            for (int i = 0; i < 420 && reed.Count < 210; i++)
+            // Sweeping fluid-reactive reed sea: lush Hero West meadow + organic South/East drifts.
+            int heroCap = 1050;
+            for (int i = 0; i < 4200 && reed.Count < heroCap; i++)
             {
-                float x, z;
-                if (i < 240) { x = Rf(-21.5f, -15.6f); z = Rf(-9f, 12f); }
-                else { float a = Rf(0f, Mathf.PI * 2f), r = Rf(18f, 40f); x = Mathf.Cos(a) * r; z = Mathf.Sin(a) * r; }
-                TryAdd(reed, x, z, 0.85f, 1.38f, 1.02f);
+                float x = Rf(-34f, -15.6f), z = Rf(-18f, 18f);
+                float density = Mathf.PerlinNoise((x + 50f) * 0.14f, (z + 50f) * 0.14f);
+                if (density < 0.28f && (x < -21.5f || z < -9f || z > 12f)) continue;
+                if (rng.NextDouble() > Mathf.Lerp(0.35f, 1.0f, density)) continue;
+                TryAdd(reed, x, z, 0.85f, 1.42f, 1.05f);
+            }
+            for (int i = 0; i < 2800 && reed.Count < 1650; i++)
+            {
+                bool east = rng.NextDouble() < 0.55;
+                float x = east ? Rf(15.6f, 35f) : Rf(-20f, 22f);
+                float z = east ? Rf(-22f, 14f) : Rf(-36f, -13.5f);
+                float density = Mathf.PerlinNoise((x + 80f) * 0.12f, (z + 80f) * 0.12f);
+                if (density < 0.40f) continue;
+                TryAdd(reed, x, z, 0.85f, 1.38f, 1.04f);
             }
             // Low ink-wash fern/sage shrubs tucked around courtyard perimeter & tree roots.
             Vector2[] anchors = { new(-22, -15), new(21, -18), new(-24, 14), new(22, 18), new(-18, 4), new(-19, -5), new(-11, -20), new(-8, 24), new(10, -29) };

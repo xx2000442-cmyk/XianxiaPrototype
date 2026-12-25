@@ -35,7 +35,7 @@ namespace Xianxia.Editor
 
             Transform envRoot = new GameObject("Environment").transform;
             Terrain terrain = BuildCliffAndDistantMountains(envRoot, mats.stone);
-            M3InkFoliageBuilder.BuildAll(envRoot, terrain, mats.wallCap);
+            FluidWindFieldController windCtrl = M3InkFoliageBuilder.BuildAll(envRoot, terrain, mats.wallCap);
             Light[] scenicLights = M0LandmarkPropsBuilder.BuildAll(
                 envRoot, terrain, mats.stone, mats.wood, mats.wallCap,
                 mats.wallPlaster, mats.roof, mats.emissiveCore, mats.bambooPole);
@@ -73,6 +73,7 @@ namespace Xianxia.Editor
             rigRefs.rig.lightingController = lightingCtrl;
             playerRefs.controller.cameraRig = rigRefs.rig;
             playerRefs.controller.furnaceTarget = props.furnace;
+            if (windCtrl != null) { windCtrl.followTarget = playerRefs.root; windCtrl.cultivator = playerRefs.controller; }
             if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
 
             IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs, playerRefs.controller, props.furnace);

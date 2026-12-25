@@ -13,8 +13,8 @@ namespace Xianxia.Editor
         {
             Directory.CreateDirectory(MeshDir);
             return (
-                SaveOrLoad("Mesh_InkGrassClump.asset", () => BuildCrossClump(1.12f, 0.78f, 3, 0.14f)),
-                SaveOrLoad("Mesh_InkReedClump.asset", () => BuildCrossClump(1.22f, 1.52f, 2, 0.20f)),
+                SaveOrLoad("Mesh_InkGrassClump.asset", () => BuildCrossClump(1.12f, 0.78f, 3, 0.14f, 3)),
+                SaveOrLoad("Mesh_InkReedClump.asset", () => BuildCrossClump(1.34f, 1.78f, 3, 0.22f, 5)),
                 SaveOrLoad("Mesh_InkTreeTrunk.asset", BuildStylizedTrunk),
                 SaveOrLoad("Mesh_InkCanopyBroadleaf.asset", BuildBroadleafCanopy),
                 SaveOrLoad("Mesh_InkCanopyPine.asset", BuildPineCanopy),
@@ -37,7 +37,7 @@ namespace Xianxia.Editor
             return m;
         }
 
-        private static Mesh BuildCrossClump(float w, float h, int planes, float arch)
+        private static Mesh BuildCrossClump(float w, float h, int planes, float arch, int vSegs = 5)
         {
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>();
             Vector3 upNrm = new Vector3(0f, 0.94f, 0.34f).normalized;
@@ -47,12 +47,24 @@ namespace Xianxia.Editor
                 Vector3 right = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * (w * 0.5f);
                 Vector3 outDir = new Vector3(-Mathf.Sin(ang), 0f, Mathf.Cos(ang)) * arch;
                 int b = v.Count;
-                v.Add(-right); v.Add(right); v.Add(-right + Vector3.up * h * 0.52f + outDir * 0.35f); v.Add(right + Vector3.up * h * 0.52f + outDir * 0.35f);
-                v.Add(-right * 1.08f + Vector3.up * h + outDir); v.Add(right * 1.08f + Vector3.up * h + outDir);
-                for (int k = 0; k < 6; k++) n.Add(upNrm);
-                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(0, 0.52f)); uv.Add(new Vector2(1, 0.52f)); uv.Add(new Vector2(0, 1)); uv.Add(new Vector2(1, 1));
-                c.Add(Color.black); c.Add(Color.black); c.Add(new Color(0.45f, 0, 0, 1)); c.Add(new Color(0.45f, 0, 0, 1)); c.Add(Color.white); c.Add(Color.white);
-                t.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3, b + 2, b + 4, b + 3, b + 3, b + 4, b + 5 });
+                for (int r = 0; r <= vSegs; r++)
+                {
+                    float k = r / (float)vSegs;
+                    float widthScale = 1f + 0.10f * k;
+                    Vector3 archOff = outDir * Mathf.Pow(k, 1.55f);
+                    Vector3 rowCtr = Vector3.up * (h * k) + archOff;
+                    v.Add(rowCtr - right * widthScale);
+                    v.Add(rowCtr + right * widthScale);
+                    n.Add(upNrm); n.Add(upNrm);
+                    uv.Add(new Vector2(0f, k)); uv.Add(new Vector2(1f, k));
+                    float sw = k * k;
+                    c.Add(new Color(sw, 0f, 0f, 1f)); c.Add(new Color(sw, 0f, 0f, 1f));
+                }
+                for (int r = 0; r < vSegs; r++)
+                {
+                    int row = b + r * 2;
+                    t.AddRange(new[] { row, row + 2, row + 1, row + 1, row + 2, row + 3 });
+                }
             }
             return FinalizeMesh(v, n, uv, c, t);
         }

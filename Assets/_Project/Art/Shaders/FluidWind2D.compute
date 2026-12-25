@@ -1,0 +1,218 @@
+#pragma kernel AdvectAndForce
+#pragma kernel ComputeVorticity
+#pragma kernel ApplyVorticity
+#pragma kernel ComputeDivergence
+#pragma kernel JacobiPressure
+#pragma kernel ProjectAndIntegrateBend
+
+SamplerState sampler_LinearClamp;
+
+Texture2D<float2> _VelSrc;
+RWTexture2D<float2> _VelDst;
+Texture2D<float> _CurlSrc;
+RWTexture2D<float> _CurlDst;
+Texture2D<float> _DivSrc;
+RWTexture2D<float> _DivDst;
+Texture2D<float> _PressSrc;
+RWTexture2D<float> _PressDst;
+Texture2D<float4> _BendSrc;
+RWTexture2D<float4> _BendDst;
+
+int2 _GridSize;
+int2 _GridShift;
+float4 _GridBounds;   // xy = minXZ, z = cellSize, w = invWorldSize
+float _Dt;
+float _TimeSec;
+float4 _AmbientWind;  // xy = baseWindXZ, z = gustStrength, w = turbulenceStrength
+float4 _SpringParams; // x = windToBendGain, y = stiffness, z = damping, w = vorticityStrength
+float4 _ObstacleBox;  // xy = centerXZ, zw = halfExtentsXZ
+int _SplatCount;
+float4 _SplatPosRad[8]; // xy = worldXZ, z = radius, w = swirlStrength
+float4 _SplatVel[8];    // xy = velXZ, z = radialPush, w = unused
+
+float Hash21(float2 p)
+{
+    p = frac(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return frac(p.x * p.y);
+}
+
+float ValueNoise(float2 p)
+{
+    float2 i = floor(p);
+    float2 f = frac(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = Hash21(i);
+    float b = Hash21(i + float2(1.0, 0.0));
+    float c = Hash21(i + float2(0.0, 1.0));
+    float d = Hash21(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+}
+
+float2 CurlNoise(float2 p)
+{
+    const float e = 0.25;
+    float nx1 = ValueNoise(p + float2(e, 0.0));
+    float nx0 = ValueNoise(p - float2(e, 0.0));
+    float ny1 = ValueNoise(p + float2(0.0, e));
+    float ny0 = ValueNoise(p - float2(0.0, e));
+    return float2(ny1 - ny0, -(nx1 - nx0)) / (2.0 * e);
+}
+
+int2 ClampCell(int2 c)
+{
+    return clamp(c, int2(0, 0), _GridSize - 1);
+}
+
+float SafeTanh(float x)
+{
+    float ex = exp(clamp(-2.0 * x, -20.0, 20.0));
+    return (1.0 - ex) / (1.0 + ex);
+}
+
+float ObstacleMask(float2 worldXZ)
+{
+    float2 d = abs(worldXZ - _ObstacleBox.xy) - _ObstacleBox.zw;
+    float sdf = max(d.x, d.y);
+    return smoothstep(-0.6, 0.9, sdf);
+}
+
+[numthreads(8, 8, 1)]
+void AdvectAndForce(uint3 tid : SV_DispatchThreadID)
+{
+    int2 id = int2(tid.xy);
+    if (any(id >= _GridSize)) return;
+
+    float2 worldXZ = _GridBounds.xy + (float2(id) + 0.5) * _GridBounds.z;
+    int2 prevId = id + _GridShift;
+    float2 vel;
+    if (any(prevId < 0) || any(prevId >= _GridSize))
+    {
+        vel = _AmbientWind.xy * 0.45;
+    }
+    else
+    {
+        float2 curVel = _VelSrc[ClampCell(prevId)];
+        float2 backPos = float2(prevId) + 0.5 - curVel * (_Dt / max(_GridBounds.z, 1e-4));
+        float2 uv = backPos / float2(_GridSize);
+        vel = _VelSrc.SampleLevel(sampler_LinearClamp, uv, 0);
+    }
+
+    float2 windDir = normalize(_AmbientWind.xy + float2(1e-4, 0.0));
+    float2 scroll = windDir * (_TimeSec * 2.4);
+    float gustFront = ValueNoise((worldXZ - scroll) * 0.055 + float2(0.0, _TimeSec * 0.14));
+    gustFront = smoothstep(0.32, 0.85, gustFront);
+    float2 eddy1 = CurlNoise((worldXZ - scroll * 0.72) * 0.075 + float2(_TimeSec * 0.06, 0.0));
+    float2 eddy2 = CurlNoise((worldXZ - scroll * 1.15) * 0.165 + float2(3.7, -_TimeSec * 0.11));
+
+    float2 targetAmb = _AmbientWind.xy + windDir * (_AmbientWind.z * gustFront) + (eddy1 * 0.68 + eddy2 * 0.32) * _AmbientWind.w;
+    vel += (targetAmb - vel) * saturate(_Dt * 1.35);
+
+    int count = min(_SplatCount, 8);
+    for (int i = 0; i < count; i++)
+    {
+        float2 d = worldXZ - _SplatPosRad[i].xy;
+        float rad = max(_SplatPosRad[i].z, 0.25);
+        float distSq = dot(d, d);
+        float w = exp(-distSq / (rad * rad));
+        if (w < 0.004) continue;
+        float dist = sqrt(distSq);
+        float2 dirOut = dist > 1e-3 ? d / dist : float2(1.0, 0.0);
+        float2 tangent = float2(-d.y, d.x) / max(dist, 0.25);
+        vel += (_SplatVel[i].xy + dirOut * _SplatVel[i].z + tangent * _SplatPosRad[i].w) * (w * saturate(_Dt * 12.0));
+    }
+
+    vel *= exp(-0.55 * _Dt);
+    vel *= lerp(0.08, 1.0, ObstacleMask(worldXZ));
+    float spd = length(vel);
+    if (spd > 18.0) vel *= (18.0 / spd);
+    _VelDst[id] = vel;
+}
+
+[numthreads(8, 8, 1)]
+void ComputeVorticity(uint3 tid : SV_DispatchThreadID)
+{
+    int2 id = int2(tid.xy);
+    if (any(id >= _GridSize)) return;
+    float2 vL = _VelSrc[ClampCell(id + int2(-1, 0))];
+    float2 vR = _VelSrc[ClampCell(id + int2(1, 0))];
+    float2 vB = _VelSrc[ClampCell(id + int2(0, -1))];
+    float2 vT = _VelSrc[ClampCell(id + int2(0, 1))];
+    _CurlDst[id] = 0.5 * ((vR.y - vL.y) - (vT.x - vB.x));
+}
+
+[numthreads(8, 8, 1)]
+void ApplyVorticity(uint3 tid : SV_DispatchThreadID)
+{
+    int2 id = int2(tid.xy);
+    if (any(id >= _GridSize)) return;
+    float cL = abs(_CurlSrc[ClampCell(id + int2(-1, 0))]);
+    float cR = abs(_CurlSrc[ClampCell(id + int2(1, 0))]);
+    float cB = abs(_CurlSrc[ClampCell(id + int2(0, -1))]);
+    float cT = abs(_CurlSrc[ClampCell(id + int2(0, 1))]);
+    float2 grad = float2(cR - cL, cT - cB);
+    float len = length(grad);
+    float2 nrm = len > 1e-4 ? grad / len : float2(0.0, 0.0);
+    float curl = _CurlSrc[id];
+    float2 force = float2(nrm.y, -nrm.x) * curl * _SpringParams.w;
+    _VelDst[id] = _VelSrc[id] + force * _Dt;
+}
+
+[numthreads(8, 8, 1)]
+void ComputeDivergence(uint3 tid : SV_DispatchThreadID)
+{
+    int2 id = int2(tid.xy);
+    if (any(id >= _GridSize)) return;
+    float2 vL = _VelSrc[ClampCell(id + int2(-1, 0))];
+    float2 vR = _VelSrc[ClampCell(id + int2(1, 0))];
+    float2 vB = _VelSrc[ClampCell(id + int2(0, -1))];
+    float2 vT = _VelSrc[ClampCell(id + int2(0, 1))];
+    _DivDst[id] = 0.5 * ((vR.x - vL.x) + (vT.y - vB.y));
+    _PressDst[id] = 0.0;
+}
+
+[numthreads(8, 8, 1)]
+void JacobiPressure(uint3 tid : SV_DispatchThreadID)
+{
+    int2 id = int2(tid.xy);
+    if (any(id >= _GridSize)) return;
+    float pL = _PressSrc[ClampCell(id + int2(-1, 0))];
+    float pR = _PressSrc[ClampCell(id + int2(1, 0))];
+    float pB = _PressSrc[ClampCell(id + int2(0, -1))];
+    float pT = _PressSrc[ClampCell(id + int2(0, 1))];
+    float div = _DivSrc[id];
+    _PressDst[id] = 0.25 * (pL + pR + pB + pT - div);
+}
+
+[numthreads(8, 8, 1)]
+void ProjectAndIntegrateBend(uint3 tid : SV_DispatchThreadID)
+{
+    int2 id = int2(tid.xy);
+    if (any(id >= _GridSize)) return;
+
+    float pL = _PressSrc[ClampCell(id + int2(-1, 0))];
+    float pR = _PressSrc[ClampCell(id + int2(1, 0))];
+    float pB = _PressSrc[ClampCell(id + int2(0, -1))];
+    float pT = _PressSrc[ClampCell(id + int2(0, 1))];
+    float2 vel = _VelSrc[id] - 0.5 * float2(pR - pL, pT - pB);
+    float2 worldXZ = _GridBounds.xy + (float2(id) + 0.5) * _GridBounds.z;
+    vel *= lerp(0.08, 1.0, ObstacleMask(worldXZ));
+    _VelDst[id] = vel;
+
+    int2 prevId = id + _GridShift;
+    float4 state = (any(prevId < 0) || any(prevId >= _GridSize))
+        ? float4(0.0, 0.0, 0.0, 0.0)
+        : _BendSrc[ClampCell(prevId)];
+
+    float2 bend = state.xy;
+    float2 bendVel = state.zw;
+    float2 accel = vel * _SpringParams.x - bend * _SpringParams.y - bendVel * _SpringParams.z;
+    bendVel += accel * _Dt;
+    float bvLen = length(bendVel);
+    if (bvLen > 4.5) bendVel *= (4.5 / bvLen);
+    bend += bendVel * _Dt;
+    float bLen = length(bend);
+    if (bLen > 1e-4) bend *= (1.35 * SafeTanh(bLen / 1.35)) / bLen;
+
+    _BendDst[id] = float4(bend, bendVel);
+}

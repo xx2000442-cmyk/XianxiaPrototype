@@ -206,8 +206,8 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                     color.rgb += mainLight.color * specStepped * _PixelSpecularStrength * (1.0 - extMask);
                 }
 
-                // Keep real exterior yard/bamboo/mountains readable indoors with gentle focal dimming.
-                color.rgb *= lerp(1.0, 0.56, extMask);
+                // Soft daylight exterior dimming so sunlit yard & bamboo stay bright and fresh indoors.
+                color.rgb *= lerp(1.0, 0.72, extMask);
                 return half4(color.rgb, 1.0);
             }
             ENDHLSL

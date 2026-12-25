@@ -1,28 +1,32 @@
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Xianxia.Runtime
 {
+    [Serializable]
+    public struct FloorLevelData
+    {
+        public Renderer[] floorSlabRenderers;
+        public Renderer[] baseWallRenderers;
+        public Renderer[] furnitureRenderers;
+        public Renderer[] southUpperWallRenderers;
+        public Renderer[] northUpperWallRenderers;
+        public Renderer[] eastUpperWallRenderers;
+        public Renderer[] westUpperWallRenderers;
+    }
+
     /// <summary>
-    /// Modular building floor cutaway bucket controller.
-    /// Switches occluded roofs and camera-facing upper walls to ShadowsOnly so indoor lighting stays sealed.
+    /// Height-aware multi-floor cutaway controller.
+    /// Walking on Floor 0 hides Roof + all of Floor 1 to ShadowsOnly; ascending to Floor 1 reveals Floor 1.
     /// </summary>
     public sealed class BuildingFloorLayer : MonoBehaviour
     {
-        [Header("Floor & Roof Buckets")]
         public Renderer[] roofRenderers = new Renderer[0];
-        public Renderer[] upperFloorRenderers = new Renderer[0];
-        public Renderer[] upperFurnitureRenderers = new Renderer[0];
-
-        [Header("Directional Upper-Wall Buckets (BaseWall 0..0.5m stays visible)")]
-        public Renderer[] southUpperWallRenderers = new Renderer[0];
-        public Renderer[] northUpperWallRenderers = new Renderer[0];
-        public Renderer[] eastUpperWallRenderers = new Renderer[0];
-        public Renderer[] westUpperWallRenderers = new Renderer[0];
+        public FloorLevelData[] floors = new FloorLevelData[0];
 
         [Range(0f, 0.8f)]
         public float wallCullDotThreshold = 0.18f;
-        [Tooltip("Fixed Back-to-the-Dawn 2.5D mode: always hide South upper wall and keep N/E/W framing intact.")]
         public bool fixedSouthCutaway = true;
 
         private bool _wasInside;
@@ -40,60 +44,74 @@ namespace Xianxia.Runtime
             }
 
             _wasInside = true;
-            SetShadowCastingMode(roofRenderers, ShadowCastingMode.ShadowsOnly);
-            SetShadowCastingMode(upperFloorRenderers, ShadowCastingMode.ShadowsOnly);
-            SetShadowCastingMode(upperFurnitureRenderers, ShadowCastingMode.ShadowsOnly);
+            SetMode(roofRenderers, ShadowCastingMode.ShadowsOnly);
+            Vector3 toCam = -cameraForwardXZ; toCam.y = 0f;
+            if (toCam.sqrMagnitude > 1e-4f) toCam.Normalize();
 
-            if (fixedSouthCutaway)
+            for (int f = 0; f < floors.Length; f++)
             {
-                SetShadowCastingMode(southUpperWallRenderers, ShadowCastingMode.ShadowsOnly);
-                SetShadowCastingMode(northUpperWallRenderers, ShadowCastingMode.On);
-                SetShadowCastingMode(eastUpperWallRenderers, ShadowCastingMode.On);
-                SetShadowCastingMode(westUpperWallRenderers, ShadowCastingMode.On);
-                return;
-            }
+                FloorLevelData data = floors[f];
+                if (f > playerFloorLevel)
+                {
+                    SetMode(data.floorSlabRenderers, ShadowCastingMode.ShadowsOnly);
+                    SetMode(data.baseWallRenderers, ShadowCastingMode.ShadowsOnly);
+                    SetMode(data.furnitureRenderers, ShadowCastingMode.ShadowsOnly);
+                    SetMode(data.southUpperWallRenderers, ShadowCastingMode.ShadowsOnly);
+                    SetMode(data.northUpperWallRenderers, ShadowCastingMode.ShadowsOnly);
+                    SetMode(data.eastUpperWallRenderers, ShadowCastingMode.ShadowsOnly);
+                    SetMode(data.westUpperWallRenderers, ShadowCastingMode.ShadowsOnly);
+                    continue;
+                }
 
-            Vector3 toCameraXZ = -cameraForwardXZ;
-            toCameraXZ.y = 0f;
-            if (toCameraXZ.sqrMagnitude > 1e-4f)
-            {
-                toCameraXZ.Normalize();
-            }
+                SetMode(data.floorSlabRenderers, ShadowCastingMode.On);
+                SetMode(data.baseWallRenderers, ShadowCastingMode.On);
+                SetMode(data.furnitureRenderers, ShadowCastingMode.On);
 
-            ApplyWallBucket(southUpperWallRenderers, -transform.forward, toCameraXZ);
-            ApplyWallBucket(northUpperWallRenderers, transform.forward, toCameraXZ);
-            ApplyWallBucket(eastUpperWallRenderers, transform.right, toCameraXZ);
-            ApplyWallBucket(westUpperWallRenderers, -transform.right, toCameraXZ);
+                if (fixedSouthCutaway)
+                {
+                    SetMode(data.southUpperWallRenderers, ShadowCastingMode.ShadowsOnly);
+                    SetMode(data.northUpperWallRenderers, ShadowCastingMode.On);
+                    SetMode(data.eastUpperWallRenderers, ShadowCastingMode.On);
+                    SetMode(data.westUpperWallRenderers, ShadowCastingMode.On);
+                }
+                else
+                {
+                    ApplyWallBucket(data.southUpperWallRenderers, -transform.forward, toCam);
+                    ApplyWallBucket(data.northUpperWallRenderers, transform.forward, toCam);
+                    ApplyWallBucket(data.eastUpperWallRenderers, transform.right, toCam);
+                    ApplyWallBucket(data.westUpperWallRenderers, -transform.right, toCam);
+                }
+            }
         }
 
         private void ApplyWallBucket(Renderer[] bucket, Vector3 outwardNormal, Vector3 toCameraXZ)
         {
             outwardNormal.y = 0f;
-            bool facingCamera = Vector3.Dot(outwardNormal.normalized, toCameraXZ) > wallCullDotThreshold;
-            SetShadowCastingMode(bucket, facingCamera ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On);
+            bool facing = Vector3.Dot(outwardNormal.normalized, toCameraXZ) > wallCullDotThreshold;
+            SetMode(bucket, facing ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On);
         }
 
         public void RestoreAll()
         {
-            SetShadowCastingMode(roofRenderers, ShadowCastingMode.On);
-            SetShadowCastingMode(upperFloorRenderers, ShadowCastingMode.On);
-            SetShadowCastingMode(upperFurnitureRenderers, ShadowCastingMode.On);
-            SetShadowCastingMode(southUpperWallRenderers, ShadowCastingMode.On);
-            SetShadowCastingMode(northUpperWallRenderers, ShadowCastingMode.On);
-            SetShadowCastingMode(eastUpperWallRenderers, ShadowCastingMode.On);
-            SetShadowCastingMode(westUpperWallRenderers, ShadowCastingMode.On);
+            SetMode(roofRenderers, ShadowCastingMode.On);
+            for (int f = 0; f < floors.Length; f++)
+            {
+                SetMode(floors[f].floorSlabRenderers, ShadowCastingMode.On);
+                SetMode(floors[f].baseWallRenderers, ShadowCastingMode.On);
+                SetMode(floors[f].furnitureRenderers, ShadowCastingMode.On);
+                SetMode(floors[f].southUpperWallRenderers, ShadowCastingMode.On);
+                SetMode(floors[f].northUpperWallRenderers, ShadowCastingMode.On);
+                SetMode(floors[f].eastUpperWallRenderers, ShadowCastingMode.On);
+                SetMode(floors[f].westUpperWallRenderers, ShadowCastingMode.On);
+            }
         }
 
-        private static void SetShadowCastingMode(Renderer[] renderers, ShadowCastingMode mode)
+        private static void SetMode(Renderer[] renderers, ShadowCastingMode mode)
         {
             if (renderers == null) return;
             for (int i = 0; i < renderers.Length; i++)
-            {
                 if (renderers[i] != null && renderers[i].shadowCastingMode != mode)
-                {
                     renderers[i].shadowCastingMode = mode;
-                }
-            }
         }
     }
 }

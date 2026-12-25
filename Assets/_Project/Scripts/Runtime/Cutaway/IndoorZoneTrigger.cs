@@ -16,8 +16,12 @@ namespace Xianxia.Runtime
         public CutawayShaderGlobals cutawayGlobals;
         public CultivatorController player;
         public Transform benchFocusAnchor;
+        public Transform pavilionOrigin;
+        public float ascendFloor1LocalY = 2.55f;
+        public float descendFloor0LocalY = 2.05f;
 
         private SpatialModeController _modeController;
+        private int _activeFloor;
 
         public SpatialCameraMode CurrentMode => _modeController != null ? _modeController.CurrentMode : SpatialCameraMode.Outdoor;
         public bool IsConfirmedIndoor => _modeController != null && _modeController.IsConfirmedIndoor;
@@ -68,6 +72,13 @@ namespace Xianxia.Runtime
 
             if (player != null)
             {
+                if (pavilionOrigin != null)
+                {
+                    float localY = player.transform.position.y - pavilionOrigin.position.y;
+                    if (_activeFloor == 0 && localY >= ascendFloor1LocalY) _activeFloor = 1;
+                    else if (_activeFloor == 1 && localY <= descendFloor0LocalY) _activeFloor = 0;
+                    _modeController.SetFloorLevel(_activeFloor);
+                }
                 _modeController.SetFlightRequested(player.IsFlying);
                 _modeController.SetBenchFocus(player.IsBenchFocused);
                 _modeController.SetOutdoorFirstPerson(player.PreferFirstPersonOutdoors);

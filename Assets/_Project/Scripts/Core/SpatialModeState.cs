@@ -37,6 +37,11 @@ namespace Xianxia.Core
             _preferFirstPersonOutdoors = enabled;
         }
 
+        public void SetFloorLevel(int floorLevel)
+        {
+            CurrentFloorLevel = Math.Max(0, floorLevel);
+        }
+
         public SpatialModeController(float confirmDelaySeconds = 0.25f)
         {
             _confirmDelaySeconds = confirmDelaySeconds >= 0f ? confirmDelaySeconds : 0.25f;

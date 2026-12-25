@@ -1,0 +1,103 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Xianxia.Runtime
+{
+    /// <summary>
+    /// Minimal M0 movement controller: camera-relative WASD walk, Tab sword-flight hover, F bench focus near furnace.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class CultivatorController : MonoBehaviour
+    {
+        public float walkSpeed = 5.2f;
+        public float flightSpeed = 10.5f;
+        public float flightHeight = 3.6f;
+        public float gravity = -18f;
+        public float benchInteractDistance = 3.0f;
+        public XianxiaCameraRig cameraRig;
+        public Transform furnaceTarget;
+
+        private CharacterController _controller;
+        private float _verticalVelocity;
+        private bool _isFlying;
+        private bool _isBenchFocused;
+
+        public Vector2 FacingDirection { get; private set; } = new Vector2(0f, -1f);
+        public bool IsFlying => _isFlying;
+        public bool IsBenchFocused => _isBenchFocused;
+        public bool IsMoving { get; private set; }
+
+        private void Awake()
+        {
+            _controller = GetComponent<CharacterController>();
+        }
+
+        private void Update()
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.tabKey.wasPressedThisFrame)
+                {
+                    _isFlying = !_isFlying;
+                    if (_isFlying) _isBenchFocused = false;
+                }
+
+                if (kb.fKey.wasPressedThisFrame && furnaceTarget != null && !_isFlying)
+                {
+                    float dist = Vector3.Distance(transform.position, furnaceTarget.position);
+                    if (_isBenchFocused || dist <= benchInteractDistance)
+                    {
+                        _isBenchFocused = !_isBenchFocused;
+                    }
+                }
+            }
+
+            Vector2 moveInput = ReadMoveInput(kb);
+            IsMoving = !_isBenchFocused && moveInput.sqrMagnitude > 0.01f;
+
+            Vector3 forwardXZ = cameraRig != null ? cameraRig.CameraForwardXZ : Vector3.forward;
+            Vector3 rightXZ = Vector3.Cross(Vector3.up, forwardXZ).normalized;
+            Vector3 moveDir = (rightXZ * moveInput.x + forwardXZ * moveInput.y);
+            if (moveDir.sqrMagnitude > 1f) moveDir.Normalize();
+
+            if (IsMoving)
+            {
+                FacingDirection = new Vector2(moveDir.x, moveDir.z).normalized;
+            }
+
+            float speed = _isFlying ? flightSpeed : walkSpeed;
+            Vector3 velocity = _isBenchFocused ? Vector3.zero : moveDir * speed;
+
+            if (_isFlying)
+            {
+                float targetY = flightHeight + Mathf.Sin(Time.time * 2.2f) * 0.12f;
+                velocity.y = (targetY - transform.position.y) * 5f;
+                _verticalVelocity = 0f;
+            }
+            else
+            {
+                if (_controller.isGrounded && _verticalVelocity < 0f)
+                {
+                    _verticalVelocity = -2f;
+                }
+                _verticalVelocity += gravity * Time.deltaTime;
+                velocity.y = _verticalVelocity;
+            }
+
+            _controller.Move(velocity * Time.deltaTime);
+        }
+
+        private static Vector2 ReadMoveInput(Keyboard kb)
+        {
+            if (kb == null) return Vector2.zero;
+            float x = 0f;
+            float y = 0f;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) x -= 1f;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) x += 1f;
+            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) y -= 1f;
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) y += 1f;
+            return new Vector2(x, y);
+        }
+    }
+}

@@ -1,0 +1,206 @@
+Shader "Xianxia/URP/BillboardPixelSpriteLit"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Sprite Texture", 2D) = "white" {}
+        [MainColor] _BaseColor("Base Color", Color) = (1,1,1,1)
+        _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
+        _TiltDegrees("Backward Tilt Degrees", Range(0.0, 25.0)) = 10.0
+        _UpwardNormalBias("Upward Normal Bias", Range(0.0, 1.0)) = 0.72
+        _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.08
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "RenderType" = "TransparentCutout"
+            "Queue" = "AlphaTest"
+            "RenderPipeline" = "UniversalPipeline"
+            "UniversalMaterialType" = "Lit"
+        }
+        LOD 200
+        Cull Off
+        ZWrite On
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            half4 _BaseColor;
+            half _Cutoff;
+            half _TiltDegrees;
+            half _UpwardNormalBias;
+            half _Smoothness;
+        CBUFFER_END
+
+        TEXTURE2D(_BaseMap);
+        SAMPLER(sampler_BaseMap);
+
+        void ComputeBillboardVertex(float3 positionOS, out float3 positionWS, out float3 normalWS)
+        {
+            float3 pivotWS = TransformObjectToWorld(float3(0.0, 0.0, 0.0));
+            float3 scaleWS = float3(
+                length(float3(UNITY_MATRIX_M[0].x, UNITY_MATRIX_M[1].x, UNITY_MATRIX_M[2].x)),
+                length(float3(UNITY_MATRIX_M[0].y, UNITY_MATRIX_M[1].y, UNITY_MATRIX_M[2].y)),
+                1.0
+            );
+
+            float3 camToPivot = pivotWS - _WorldSpaceCameraPos;
+            float3 forwardXZ = float3(camToPivot.x, 0.0, camToPivot.z);
+            float fwdLen = length(forwardXZ);
+            forwardXZ = fwdLen > 1e-4 ? forwardXZ / fwdLen : float3(0.0, 0.0, 1.0);
+            float3 rightXZ = normalize(cross(float3(0.0, 1.0, 0.0), forwardXZ));
+
+            float tiltRad = radians(_TiltDegrees);
+            float3 upTilted = float3(0.0, cos(tiltRad), 0.0) + forwardXZ * sin(tiltRad);
+
+            positionWS = pivotWS
+                + rightXZ * (positionOS.x * scaleWS.x)
+                + upTilted * (positionOS.y * scaleWS.y);
+
+            normalWS = normalize(lerp(-forwardXZ, float3(0.0, 1.0, 0.0), _UpwardNormalBias));
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _EXPOSURE
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float2 uv         : TEXCOORD0;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv         : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                float3 normalWS   : TEXCOORD2;
+                half3 vertexSH    : TEXCOORD3;
+            };
+
+            Varyings vert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                float3 posWS;
+                float3 nrmWS;
+                ComputeBillboardVertex(input.positionOS.xyz, posWS, nrmWS);
+                output.positionWS = posWS;
+                output.normalWS = nrmWS;
+                output.positionCS = TransformWorldToHClip(posWS);
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.vertexSH = SampleSHVertex(nrmWS);
+                return output;
+            }
+
+            half4 frag(Varyings input) : SV_Target
+            {
+                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
+                clip(tex.a - _Cutoff);
+
+                SurfaceData surfaceData = (SurfaceData)0;
+                surfaceData.albedo = tex.rgb;
+                surfaceData.alpha = 1.0;
+                surfaceData.metallic = 0.0;
+                surfaceData.smoothness = _Smoothness;
+                surfaceData.occlusion = 1.0;
+                surfaceData.normalTS = half3(0, 0, 1);
+
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.normalWS = normalize(input.normalWS);
+                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS, false);
+                inputData.bakedGI = SampleSHPixel(input.vertexSH, inputData.normalWS);
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                inputData.preExposureMultiplier = GetPreExposureMultiplier();
+
+                URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
+                    inputData, surfaceData, false, true, false, false, true, false, true);
+                color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+                return half4(color.rgb, 1.0);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            Varyings vert(Attributes input)
+            {
+                Varyings o;
+                float3 posWS; float3 nrmWS;
+                ComputeBillboardVertex(input.positionOS.xyz, posWS, nrmWS);
+                o.positionCS = TransformWorldToHClip(posWS);
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return o;
+            }
+            half frag(Varyings input) : SV_TARGET
+            {
+                half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a;
+                clip(a - _Cutoff);
+                return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 normalWS : TEXCOORD1; };
+            Varyings vert(Attributes input)
+            {
+                Varyings o;
+                float3 posWS; float3 nrmWS;
+                ComputeBillboardVertex(input.positionOS.xyz, posWS, nrmWS);
+                o.positionCS = TransformWorldToHClip(posWS);
+                o.normalWS = nrmWS;
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return o;
+            }
+            half4 frag(Varyings input) : SV_TARGET
+            {
+                half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a;
+                clip(a - _Cutoff);
+                return half4(PackNormalWSToTexture(normalize(input.normalWS)), 0.0);
+            }
+            ENDHLSL
+        }
+    }
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}

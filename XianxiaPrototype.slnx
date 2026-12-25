@@ -1,0 +1,7 @@
+﻿<Solution>
+  <Project Path="Xianxia.Runtime.csproj" />
+  <Project Path="Xianxia.Core.csproj" />
+  <Project Path="Xianxia.Editor.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
+</Solution>

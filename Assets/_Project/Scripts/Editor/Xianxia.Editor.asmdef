@@ -1,0 +1,21 @@
+{
+    "name": "Xianxia.Editor",
+    "rootNamespace": "Xianxia.Editor",
+    "references": [
+        "Xianxia.Core",
+        "Xianxia.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

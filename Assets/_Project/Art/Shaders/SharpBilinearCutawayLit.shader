@@ -1,0 +1,321 @@
+Shader "Xianxia/URP/SharpBilinearCutawayLit"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Albedo", 2D) = "white" {}
+        [MainColor] _BaseColor("Base Color", Color) = (1,1,1,1)
+        _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.2
+        _Metallic("Metallic", Range(0.0, 1.0)) = 0.0
+        [HDR] _EmissionColor("Emission Color", Color) = (0,0,0,1)
+        _UseSharpBilinear("Use Sharp Bilinear", Float) = 1.0
+        _UseDitherCutaway("Use Dither Cutaway", Float) = 0.0
+        _ExteriorDimStrength("Exterior Dim Strength", Range(0.0, 1.0)) = 0.0
+        _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
+        [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clipping", Float) = 0.0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull Mode", Float) = 2.0
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "RenderType" = "Opaque"
+            "RenderPipeline" = "UniversalPipeline"
+            "UniversalMaterialType" = "Lit"
+        }
+        LOD 300
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            float4 _BaseMap_TexelSize;
+            half4 _BaseColor;
+            half4 _EmissionColor;
+            half _Smoothness;
+            half _Metallic;
+            half _UseSharpBilinear;
+            half _UseDitherCutaway;
+            half _ExteriorDimStrength;
+            half _Cutoff;
+        CBUFFER_END
+
+        // Global uniforms kept outside UnityPerMaterial to preserve SRP Batcher compatibility.
+        float4 _CutawayTargetPos;
+        float4 _CutawayCamPos;
+        float4 _CutawayParams; // x: radius, y: activeWeight, z: blockSizePx, w: softness
+        float4 _WorldOriginOffset;
+        float _IndoorExteriorDim;
+
+        TEXTURE2D(_BaseMap);
+        SAMPLER(sampler_BaseMap);
+
+        float2 ComputeSharpBilinearUV(float2 uv, float4 texelSize)
+        {
+            float2 p = uv * texelSize.zw + 0.5;
+            float2 i = floor(p);
+            float2 f = p - i;
+            float2 fw = clamp(fwidth(p), 1e-5, 1.0);
+            f = clamp((f - 0.5) / fw + 0.5, 0.0, 1.0);
+            return (i + f - 0.5) * texelSize.xy;
+        }
+
+        float Bayer4x4(float2 pixelPos, float blockSize)
+        {
+            int2 cell = int2(floor(pixelPos / max(blockSize, 1.0))) & 3;
+            static const float kMatrix[16] = {
+                 0.0 / 16.0,  8.0 / 16.0,  2.0 / 16.0, 10.0 / 16.0,
+                12.0 / 16.0,  4.0 / 16.0, 14.0 / 16.0,  6.0 / 16.0,
+                 3.0 / 16.0, 11.0 / 16.0,  1.0 / 16.0,  9.0 / 16.0,
+                15.0 / 16.0,  7.0 / 16.0, 13.0 / 16.0,  5.0 / 16.0
+            };
+            return kMatrix[cell.y * 4 + cell.x];
+        }
+
+        void ApplyDitherCutaway(float3 positionWS, float2 screenPixelPos)
+        {
+            if (_UseDitherCutaway < 0.5 || _CutawayParams.y <= 0.001)
+                return;
+
+            float3 seg = _CutawayTargetPos.xyz - _CutawayCamPos.xyz;
+            float segLenSq = max(dot(seg, seg), 1e-4);
+            float t = dot(positionWS - _CutawayCamPos.xyz, seg) / segLenSq;
+            if (t <= 0.05 || t >= 0.92)
+                return;
+            float3 closest = _CutawayCamPos.xyz + seg * t;
+            float dist = length(positionWS - closest);
+            float radius = max(_CutawayParams.x, 0.01);
+            float softness = max(_CutawayParams.w, 0.01);
+            float fade = saturate((dist - (radius - softness)) / softness);
+            float visibility = lerp(1.0, fade, _CutawayParams.y);
+            if (visibility < 0.999)
+            {
+                float threshold = Bayer4x4(screenPixelPos, _CutawayParams.z);
+                clip(visibility - threshold - 0.001);
+            }
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
+            ZWrite On
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _EXPOSURE
+            #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv         : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                float3 normalWS   : TEXCOORD2;
+                half3 vertexSH    : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings vert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                VertexPositionInputs v = GetVertexPositionInputs(input.positionOS.xyz);
+                VertexNormalInputs n = GetVertexNormalInputs(input.normalOS);
+                output.positionCS = v.positionCS;
+                output.positionWS = v.positionWS;
+                output.normalWS = n.normalWS;
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.vertexSH = SampleSHVertex(n.normalWS);
+                return output;
+            }
+            half4 frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
+
+                float2 sampleUV = _UseSharpBilinear > 0.5
+                    ? ComputeSharpBilinearUV(input.uv, _BaseMap_TexelSize)
+                    : input.uv;
+                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, sampleUV) * _BaseColor;
+
+                #if defined(_ALPHATEST_ON)
+                    clip(tex.a - _Cutoff);
+                #endif
+
+                half dimFactor = lerp(1.0, 1.0 - 0.35 * _ExteriorDimStrength, saturate(_IndoorExteriorDim));
+                SurfaceData surfaceData = (SurfaceData)0;
+                surfaceData.albedo = tex.rgb * dimFactor;
+                surfaceData.alpha = 1.0;
+                surfaceData.metallic = _Metallic;
+                surfaceData.smoothness = _Smoothness;
+                surfaceData.emission = _EmissionColor.rgb;
+                surfaceData.occlusion = 1.0;
+                surfaceData.normalTS = half3(0, 0, 1);
+
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.normalWS = normalize(input.normalWS);
+                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS, false);
+                inputData.bakedGI = SampleSHPixel(input.vertexSH, inputData.normalWS);
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                inputData.preExposureMultiplier = GetPreExposureMultiplier();
+
+                URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
+                    inputData, surfaceData, false, true, false, false, true, false, true);
+                color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+                return half4(color.rgb, 1.0);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+
+            Varyings ShadowVert(Attributes input)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, o);
+                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 nrmWS = TransformObjectToWorldNormal(input.normalOS);
+                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                    float3 lightDir = normalize(_LightPosition - posWS);
+                #else
+                    float3 lightDir = _LightDirection;
+                #endif
+                float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, nrmWS, lightDir));
+                o.positionCS = ApplyShadowClamping(posCS);
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return o;
+            }
+            // ShadowCaster intentionally skips Bayer cutaway clip() so cut walls/foliage keep casting shadows.
+            half4 ShadowFrag(Varyings input) : SV_TARGET
+            {
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
+                #endif
+                return 0;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma multi_compile_instancing
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            Varyings DepthVert(Attributes input)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, o);
+                o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return o;
+            }
+            half DepthFrag(Varyings input) : SV_TARGET
+            {
+                ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
+                #endif
+                return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex DNVert
+            #pragma fragment DNFrag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            Varyings DNVert(Attributes input)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, o);
+                o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return o;
+            }
+            half4 DNFrag(Varyings input) : SV_TARGET
+            {
+                ApplyDitherCutaway(input.positionWS, input.positionCS.xy);
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
+                #endif
+                return half4(PackNormalWSToTexture(normalize(input.normalWS)), 0.0);
+            }
+            ENDHLSL
+        }
+    }
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}

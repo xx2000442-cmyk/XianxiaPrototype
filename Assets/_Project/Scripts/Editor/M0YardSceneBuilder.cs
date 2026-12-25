@@ -1,0 +1,495 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using Xianxia.Runtime;
+
+namespace Xianxia.Editor
+{
+    public static class M0YardSceneBuilder
+    {
+        private const string RootDir = "Assets/_Project";
+        private const string TexDir = RootDir + "/Art/Textures";
+        private const string MatDir = RootDir + "/Art/Materials";
+        private const string VolDir = RootDir + "/Settings/Volumes";
+        private const string ScenePath = RootDir + "/Scenes/CliffAlchemyYard.unity";
+
+        [MenuItem("Xianxia/M0/Build Cliff Alchemy Yard Scene")]
+        public static string BuildCliffAlchemyYardScene()
+        {
+            Directory.CreateDirectory(TexDir);
+            Directory.CreateDirectory(MatDir);
+            Directory.CreateDirectory(VolDir);
+            Directory.CreateDirectory(RootDir + "/Scenes");
+            AssetDatabase.Refresh();
+
+            EnsureUrpHdrAndShadows();
+            var mats = CreateMaterials();
+            var profiles = CreateVolumeProfiles();
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            SetupLightingAndEnvironment();
+
+            Transform envRoot = new GameObject("Environment").transform;
+            BuildCliffAndDistantMountains(envRoot, mats.stone, mats.cliff, mats.mountain);
+            BuildBambooClusters(envRoot, mats.bamboo, mats.bambooPole);
+
+            var pavilion = BuildAlchemyPavilion(envRoot, mats);
+            Transform furnaceAnchor = BuildInteriorProps(pavilion.root, mats);
+            var playerRefs = BuildCultivatorPlayer(mats.cultivator);
+
+            var rigRefs = BuildCameraAndVolumes(playerRefs.root, furnaceAnchor, profiles);
+            playerRefs.controller.cameraRig = rigRefs.rig;
+            playerRefs.controller.furnaceTarget = furnaceAnchor;
+
+            IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs, playerRefs.controller, furnaceAnchor);
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            return $"Built '{ScenePath}' | Trigger={trigger != null} |HDR={UniversalRenderPipeline.asset?.supportsHDR}";
+        }
+
+        private static void EnsureUrpHdrAndShadows()
+        {
+            UniversalRenderPipelineAsset urp = UniversalRenderPipeline.asset;
+            if (urp == null) return;
+            urp.supportsHDR = true;
+            if (urp.shadowDistance < 65f) urp.shadowDistance = 65f;
+            EditorUtility.SetDirty(urp);
+        }
+
+        private static void SetupLightingAndEnvironment()
+        {
+            GameObject sunGo = new GameObject("Sun_DirectionalLight");
+            Light sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1.0f, 0.94f, 0.84f);
+            sun.intensity = 1.25f;
+            sun.shadows = LightShadows.Soft;
+            sunGo.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.36f, 0.44f, 0.58f);
+            RenderSettings.ambientEquatorColor = new Color(0.32f, 0.34f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.20f, 0.16f, 0.14f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.58f, 0.66f, 0.72f);
+            RenderSettings.fogDensity = 0.008f;
+        }
+
+        private struct MaterialSet
+        {
+            public Material stone, wood, wallPlaster, wallCap, roof, cliff, mountain;
+            public Material bamboo, bambooPole, bronze, emissiveCore, cultivator;
+        }
+
+        private struct VolumeProfileSet
+        {
+            public VolumeProfile outdoor, indoor, flight;
+        }
+
+        private static MaterialSet CreateMaterials()
+        {
+            Shader cutShader = Shader.Find("Xianxia/URP/SharpBilinearCutawayLit");
+            Shader spriteShader = Shader.Find("Xianxia/URP/BillboardPixelSpriteLit");
+            if (cutShader == null) throw new System.Exception("Missing shader Xianxia/URP/SharpBilinearCutawayLit");
+            if (spriteShader == null) throw new System.Exception("Missing shader Xianxia/URP/BillboardPixelSpriteLit");
+
+            Texture2D tStone = M0PixelTextures.SaveAndImport(TexDir + "/Tex_StoneTile_64.png", M0PixelTextures.CreateStoneTile(), false, false);
+            Texture2D tWood = M0PixelTextures.SaveAndImport(TexDir + "/Tex_WoodFloor_64.png", M0PixelTextures.CreateWoodFloor(), false, false);
+            Texture2D tWall = M0PixelTextures.SaveAndImport(TexDir + "/Tex_WallPlaster_64.png", M0PixelTextures.CreatePlasterWall(), false, false);
+            Texture2D tCap = M0PixelTextures.SaveAndImport(TexDir + "/Tex_WallCap_32.png", M0PixelTextures.CreateWallCap(), false, false);
+            Texture2D tRoof = M0PixelTextures.SaveAndImport(TexDir + "/Tex_RoofTile_64.png", M0PixelTextures.CreateRoofTile(), false, false);
+            Texture2D tBamboo = M0PixelTextures.SaveAndImport(TexDir + "/Tex_BambooLeaf_64.png", M0PixelTextures.CreateBambooLeaf(), false, true);
+            Texture2D tPlayer = M0PixelTextures.SaveAndImport(TexDir + "/Tex_Cultivator_32x48.png", M0SpriteGenerator.CreateCultivatorSprite(), true, true);
+
+            MaterialSet m;
+            m.stone = MakeMat("Mat_StoneTile", cutShader, tStone, Color.white, 0.15f, 0f, false, false, 0.6f, new Vector2(12, 12));
+            m.wood = MakeMat("Mat_WoodFloor", cutShader, tWood, Color.white, 0.55f, 0f, false, false, 0f, new Vector2(4, 3.5f));
+            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, tWall, Color.white, 0.12f, 0f, false, false, 0.2f, Vector2.one);
+            m.wallCap = MakeMat("Mat_WallCap", cutShader, tCap, Color.white, 0.15f, 0f, false, false, 0f, new Vector2(4, 1));
+            m.roof = MakeMat("Mat_RoofTile", cutShader, tRoof, Color.white, 0.25f, 0f, false, false, 0.3f, new Vector2(6, 3));
+            m.cliff = MakeMat("Mat_CliffRock", cutShader, tStone, new Color(0.55f, 0.58f, 0.62f), 0.1f, 0f, false, false, 0.8f, new Vector2(6, 4));
+            m.mountain = MakeMat("Mat_MountainHLOD", cutShader, null, new Color(0.32f, 0.39f, 0.46f), 0.05f, 0f, false, false, 0.7f, Vector2.one);
+            m.bamboo = MakeMat("Mat_BambooLeaf", cutShader, tBamboo, Color.white, 0.18f, 0f, true, true, 0.85f, Vector2.one);
+            m.bamboo.SetFloat("_Cull", 0f);
+            m.bambooPole = MakeMat("Mat_BambooPole", cutShader, null, new Color(0.28f, 0.46f, 0.24f), 0.3f, 0f, true, false, 0.85f, Vector2.one);
+            m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, null, new Color(0.46f, 0.35f, 0.22f), 0.48f, 0.78f, false, false, 0f, Vector2.one);
+            m.emissiveCore = MakeMat("Mat_FurnaceFire", cutShader, null, new Color(1f, 0.55f, 0.18f), 0.2f, 0f, false, false, 0f, Vector2.one);
+            m.emissiveCore.SetColor("_EmissionColor", new Color(2.4f, 0.95f, 0.25f, 1f));
+
+            m.cultivator = SaveOrLoadMat(MatDir + "/Mat_CultivatorSprite.mat", spriteShader);
+            m.cultivator.SetTexture("_BaseMap", tPlayer);
+            m.cultivator.SetFloat("_TiltDegrees", 10f);
+            m.cultivator.SetFloat("_UpwardNormalBias", 0.72f);
+            EditorUtility.SetDirty(m.cultivator);
+            return m;
+        }
+
+        private static Material MakeMat(string name, Shader shader, Texture2D tex, Color col, float smooth, float metal,
+            bool dither, bool alphaClip, float extDim, Vector2 scale)
+        {
+            Material mat = SaveOrLoadMat($"{MatDir}/{name}.mat", shader);
+            mat.SetColor("_BaseColor", col);
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetTextureScale("_BaseMap", scale);
+            mat.SetFloat("_Smoothness", smooth);
+            mat.SetFloat("_Metallic", metal);
+            mat.SetFloat("_UseSharpBilinear", tex != null ? 1f : 0f);
+            mat.SetFloat("_UseDitherCutaway", dither ? 1f : 0f);
+            mat.SetFloat("_ExteriorDimStrength", extDim);
+            mat.SetFloat("_AlphaClip", alphaClip ? 1f : 0f);
+            if (alphaClip) mat.EnableKeyword("_ALPHATEST_ON");
+            else mat.DisableKeyword("_ALPHATEST_ON");
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material SaveOrLoadMat(string path, Shader shader)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = shader;
+            }
+            return mat;
+        }
+
+        private static VolumeProfileSet CreateVolumeProfiles()
+        {
+            VolumeProfileSet set;
+            set.outdoor = CreateOrUpdateProfile(VolDir + "/Vol_Outdoor.asset", profile =>
+            {
+                var tm = AddOrGet<Tonemapping>(profile);
+                tm.mode.overrideState = true; tm.mode.value = TonemappingMode.Neutral;
+                var ca = AddOrGet<ColorAdjustments>(profile);
+                ca.saturation.overrideState = true; ca.saturation.value = 10f;
+                ca.contrast.overrideState = true; ca.contrast.value = 6f;
+                var st = AddOrGet<SplitToning>(profile);
+                st.shadows.overrideState = true; st.shadows.value = new Color(0.42f, 0.48f, 0.58f);
+                st.highlights.overrideState = true; st.highlights.value = new Color(0.98f, 0.92f, 0.80f);
+                var bl = AddOrGet<Bloom>(profile);
+                bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.35f;
+                bl.scatter.overrideState = true; bl.scatter.value = 0.65f;
+                var dof = AddOrGet<DepthOfField>(profile);
+                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Gaussian;
+                dof.gaussianStart.overrideState = true; dof.gaussianStart.value = 24f;
+                dof.gaussianEnd.overrideState = true; dof.gaussianEnd.value = 70f;
+                var vig = AddOrGet<Vignette>(profile);
+                vig.intensity.overrideState = true; vig.intensity.value = 0.22f;
+                var chr = AddOrGet<ChromaticAberration>(profile);
+                chr.intensity.overrideState = true; chr.intensity.value = 0.01f;
+            });
+
+            set.indoor = CreateOrUpdateProfile(VolDir + "/Vol_Indoor.asset", profile =>
+            {
+                var ca = AddOrGet<ColorAdjustments>(profile);
+                ca.postExposure.overrideState = true; ca.postExposure.value = -0.06f;
+                ca.contrast.overrideState = true; ca.contrast.value = 10f;
+                ca.saturation.overrideState = true; ca.saturation.value = 12f;
+                var bl = AddOrGet<Bloom>(profile);
+                bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.42f;
+                var dof = AddOrGet<DepthOfField>(profile);
+                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Off;
+                var vig = AddOrGet<Vignette>(profile);
+                vig.intensity.overrideState = true; vig.intensity.value = 0.28f;
+                var chr = AddOrGet<ChromaticAberration>(profile);
+                chr.intensity.overrideState = true; chr.intensity.value = 0.01f;
+            });
+
+            set.flight = CreateOrUpdateProfile(VolDir + "/Vol_Flight.asset", profile =>
+            {
+                var dof = AddOrGet<DepthOfField>(profile);
+                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Off;
+                var bl = AddOrGet<Bloom>(profile);
+                bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.30f;
+                var vig = AddOrGet<Vignette>(profile);
+                vig.intensity.overrideState = true; vig.intensity.value = 0.16f;
+            });
+            return set;
+        }
+
+        private static VolumeProfile CreateOrUpdateProfile(string path, System.Action<VolumeProfile> configure)
+        {
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+            }
+            profile.components.RemoveAll(c => c == null);
+            configure(profile);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+            return profile;
+        }
+
+        private static T AddOrGet<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            if (!profile.TryGet(out T comp) || comp == null)
+            {
+                comp = profile.Add<T>(false);
+                comp.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                if (!AssetDatabase.IsSubAsset(comp) && !string.IsNullOrEmpty(AssetDatabase.GetAssetPath(profile)))
+                {
+                    AssetDatabase.AddObjectToAsset(comp, profile);
+                }
+            }
+            EditorUtility.SetDirty(comp);
+            return comp;
+        }
+
+        private static void BuildCliffAndDistantMountains(Transform parent, Material stone, Material cliff, Material mountain)
+        {
+            GameObject yard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            yard.name = "CliffTerrace_24x24";
+            yard.transform.SetParent(parent, false);
+            yard.transform.position = new Vector3(0f, -0.5f, 0f);
+            yard.transform.localScale = new Vector3(24f, 1f, 24f);
+            yard.GetComponent<Renderer>().sharedMaterial = stone;
+
+            GameObject baseRock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            baseRock.name = "CliffDropOff";
+            baseRock.transform.SetParent(parent, false);
+            baseRock.transform.position = new Vector3(0f, -9f, 0f);
+            baseRock.transform.localScale = new Vector3(26f, 16f, 26f);
+            baseRock.GetComponent<Renderer>().sharedMaterial = cliff;
+
+            Vector3[] mPos = { new Vector3(-36, -6, 38), new Vector3(0, -2, 54), new Vector3(42, -5, 42), new Vector3(-48, -10, -10) };
+            Vector3[] mScale = { new Vector3(28, 30, 22), new Vector3(36, 42, 26), new Vector3(30, 34, 24), new Vector3(26, 26, 28) };
+            for (int i = 0; i < mPos.Length; i++)
+            {
+                GameObject peak = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                peak.name = $"DistantMountain_HLOD_{i}";
+                peak.transform.SetParent(parent, false);
+                peak.transform.position = mPos[i];
+                peak.transform.localScale = mScale[i];
+                peak.transform.rotation = Quaternion.Euler(0f, 18f * i, 0f);
+                Object.DestroyImmediate(peak.GetComponent<Collider>());
+                peak.GetComponent<Renderer>().sharedMaterial = mountain;
+            }
+        }
+
+        private static void BuildBambooClusters(Transform parent, Material leafMat, Material poleMat)
+        {
+            Transform grp = new GameObject("BambooClusters").transform;
+            grp.SetParent(parent, false);
+            Vector3[] spots = {
+                new Vector3(-7.5f, 0, -5.5f), new Vector3(-8.8f, 0, -2.5f), new Vector3(7.2f, 0, -5.8f),
+                new Vector3(8.5f, 0, -2.2f), new Vector3(-6.2f, 0, 7.2f), new Vector3(6.8f, 0, 7.0f),
+                new Vector3(-3.6f, 0, -8.5f), new Vector3(3.4f, 0, -8.8f)
+            };
+            for (int i = 0; i < spots.Length; i++)
+            {
+                GameObject stalk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                stalk.name = $"BambooPole_{i}";
+                stalk.transform.SetParent(grp, false);
+                stalk.transform.position = spots[i] + new Vector3(0f, 2.4f, 0f);
+                stalk.transform.localScale = new Vector3(0.18f, 2.4f, 0.18f);
+                stalk.GetComponent<Renderer>().sharedMaterial = poleMat;
+
+                for (int q = 0; q < 2; q++)
+                {
+                    GameObject card = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    card.name = $"BambooLeaf_{i}_{q}";
+                    card.transform.SetParent(grp, false);
+                    card.transform.position = spots[i] + new Vector3(0f, 4.4f, 0f);
+                    card.transform.localScale = new Vector3(2.8f, 2.2f, 1f);
+                    card.transform.rotation = Quaternion.Euler(0f, q * 90f + i * 25f, 0f);
+                    Object.DestroyImmediate(card.GetComponent<Collider>());
+                    card.GetComponent<Renderer>().sharedMaterial = leafMat;
+                }
+            }
+        }
+
+        private static (Transform root, BuildingFloorLayer floorLayer) BuildAlchemyPavilion(Transform parent, MaterialSet mats)
+        {
+            GameObject rootGo = new GameObject("AlchemyPavilion");
+            rootGo.transform.SetParent(parent, false);
+            rootGo.transform.position = new Vector3(0f, 0f, 1.0f);
+            BuildingFloorLayer layer = rootGo.AddComponent<BuildingFloorLayer>();
+
+            GameObject floor = MakeBox("InteriorWoodFloor", rootGo.transform, new Vector3(0, 0.04f, 0), new Vector3(8f, 0.08f, 7f), mats.wood);
+            floor.name = "InteriorWoodFloor";
+
+            // BaseWalls (0..0.5m) stay visible with dark top cap rim; UpperWalls toggle ShadowsOnly.
+            MakeBox("NorthBase", rootGo.transform, new Vector3(0, 0.25f, 3.35f), new Vector3(8f, 0.5f, 0.3f), mats.wallCap);
+            MakeBox("EastBase", rootGo.transform, new Vector3(3.85f, 0.25f, 0), new Vector3(0.3f, 0.5f, 6.4f), mats.wallCap);
+            MakeBox("WestBase", rootGo.transform, new Vector3(-3.85f, 0.25f, 0), new Vector3(0.3f, 0.5f, 6.4f), mats.wallCap);
+            MakeBox("SouthBase_L", rootGo.transform, new Vector3(-2.45f, 0.25f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), mats.wallCap);
+            MakeBox("SouthBase_R", rootGo.transform, new Vector3(2.45f, 0.25f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), mats.wallCap);
+
+            Renderer northU = MakeBox("NorthUpper", rootGo.transform, new Vector3(0, 1.9f, 3.35f), new Vector3(8f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
+            Renderer eastU = MakeBox("EastUpper", rootGo.transform, new Vector3(3.85f, 1.9f, 0), new Vector3(0.3f, 2.8f, 6.4f), mats.wallPlaster).GetComponent<Renderer>();
+            Renderer westU = MakeBox("WestUpper", rootGo.transform, new Vector3(-3.85f, 1.9f, 0), new Vector3(0.3f, 2.8f, 6.4f), mats.wallPlaster).GetComponent<Renderer>();
+            Renderer southUL = MakeBox("SouthUpper_L", rootGo.transform, new Vector3(-2.45f, 1.9f, -3.35f), new Vector3(3.1f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
+            Renderer southUR = MakeBox("SouthUpper_R", rootGo.transform, new Vector3(2.45f, 1.9f, -3.35f), new Vector3(3.1f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
+            Renderer southTop = MakeBox("SouthUpper_DoorLintel", rootGo.transform, new Vector3(0, 2.85f, -3.35f), new Vector3(1.8f, 0.9f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
+
+            Renderer roofLow = MakeBox("Roof_Eaves", rootGo.transform, new Vector3(0, 3.55f, 0), new Vector3(9.8f, 0.35f, 8.8f), mats.roof).GetComponent<Renderer>();
+            Renderer roofMid = MakeBox("Roof_Tier2", rootGo.transform, new Vector3(0, 4.15f, 0), new Vector3(7.4f, 0.85f, 6.4f), mats.roof).GetComponent<Renderer>();
+            Renderer roofRidge = MakeBox("Roof_Ridge", rootGo.transform, new Vector3(0, 4.75f, 0), new Vector3(5.6f, 0.4f, 0.9f), mats.wallCap).GetComponent<Renderer>();
+
+            layer.northUpperWallRenderers = new[] { northU };
+            layer.eastUpperWallRenderers = new[] { eastU };
+            layer.westUpperWallRenderers = new[] { westU };
+            layer.southUpperWallRenderers = new[] { southUL, southUR, southTop };
+            layer.roofRenderers = new[] { roofLow, roofMid, roofRidge };
+            return (rootGo.transform, layer);
+        }
+
+        private static Transform BuildInteriorProps(Transform pavilion, MaterialSet mats)
+        {
+            GameObject furnace = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            furnace.name = "AlchemyFurnace_Bronze";
+            furnace.transform.SetParent(pavilion, false);
+            furnace.transform.localPosition = new Vector3(0f, 0.72f, 0.6f);
+            furnace.transform.localScale = new Vector3(1.55f, 0.68f, 1.55f);
+            furnace.GetComponent<Renderer>().sharedMaterial = mats.bronze;
+
+            GameObject fireCore = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            fireCore.name = "FurnaceFireCore";
+            fireCore.transform.SetParent(furnace.transform, false);
+            fireCore.transform.localPosition = new Vector3(0f, 1.05f, 0f);
+            fireCore.transform.localScale = new Vector3(0.58f, 0.42f, 0.58f);
+            Object.DestroyImmediate(fireCore.GetComponent<Collider>());
+            fireCore.GetComponent<Renderer>().sharedMaterial = mats.emissiveCore;
+
+            GameObject lightGo = new GameObject("Furnace_PointLight");
+            lightGo.transform.SetParent(furnace.transform, false);
+            lightGo.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+            Light pl = lightGo.AddComponent<Light>();
+            pl.type = LightType.Point;
+            pl.color = new Color(1.0f, 0.56f, 0.22f);
+            pl.intensity = 4.2f;
+            pl.range = 9.0f;
+            pl.shadows = LightShadows.Soft;
+            lightGo.AddComponent<FurnaceLightFlicker>();
+
+            MakeBox("HerbCabinet", pavilion, new Vector3(-2.65f, 0.95f, 2.55f), new Vector3(1.8f, 1.9f, 0.7f), mats.wood);
+            MakeBox("StorageCrate_A", pavilion, new Vector3(2.85f, 0.45f, 2.4f), new Vector3(0.9f, 0.9f, 0.9f), mats.wood);
+            MakeBox("StorageCrate_B", pavilion, new Vector3(2.15f, 0.35f, 2.55f), new Vector3(0.65f, 0.7f, 0.65f), mats.wood);
+            return furnace.transform;
+        }
+
+        private static (Transform root, CultivatorController controller) BuildCultivatorPlayer(Material spriteMat)
+        {
+            GameObject player = new GameObject("Cultivator_Player");
+            player.transform.position = new Vector3(0f, 0.05f, -5.8f);
+            CharacterController cc = player.AddComponent<CharacterController>();
+            cc.height = 1.6f;
+            cc.radius = 0.36f;
+            cc.center = new Vector3(0f, 0.8f, 0f);
+            CultivatorController ctrl = player.AddComponent<CultivatorController>();
+
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            visual.name = "SpriteQuad_32x48";
+            visual.transform.SetParent(player.transform, false);
+            visual.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+            visual.transform.localScale = new Vector3(1.05f, 1.58f, 1f);
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+            Renderer spriteRen = visual.GetComponent<Renderer>();
+            spriteRen.sharedMaterial = spriteMat;
+            spriteRen.shadowCastingMode = ShadowCastingMode.Off;
+            spriteRen.receiveShadows = true;
+
+            GameObject proxy = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            proxy.name = "ShadowProxy_ShadowsOnly";
+            proxy.transform.SetParent(player.transform, false);
+            proxy.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+            proxy.transform.localScale = new Vector3(0.56f, 0.78f, 0.56f);
+            Object.DestroyImmediate(proxy.GetComponent<Collider>());
+            Renderer proxyRen = proxy.GetComponent<Renderer>();
+            proxyRen.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+
+            PixelBillboardVisual vis = visual.AddComponent<PixelBillboardVisual>();
+            vis.controller = ctrl;
+            vis.spriteRenderer = spriteRen;
+            vis.shadowProxyRenderer = proxyRen;
+            return (player.transform, ctrl);
+        }
+
+        private static (XianxiaCameraRig rig, CutawayShaderGlobals globals) BuildCameraAndVolumes(
+            Transform player, Transform furnace, VolumeProfileSet profiles)
+        {
+            GameObject camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.orthographic = false;
+            cam.clearFlags = CameraClearFlags.Skybox;
+            camGo.AddComponent<AudioListener>();
+            var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
+            camData.renderPostProcessing = true;
+
+            XianxiaCameraRig rig = camGo.AddComponent<XianxiaCameraRig>();
+            rig.followTarget = player;
+            rig.outdoorVolume = CreateVolume("Vol_Outdoor", profiles.outdoor, 10, 1f);
+            rig.indoorVolume = CreateVolume("Vol_Indoor", profiles.indoor, 20, 0f);
+            rig.flightVolume = CreateVolume("Vol_Flight", profiles.flight, 30, 0f);
+
+            CutawayShaderGlobals globals = camGo.AddComponent<CutawayShaderGlobals>();
+            globals.targetCamera = cam;
+            globals.playerTarget = player;
+            return (rig, globals);
+        }
+
+        private static Volume CreateVolume(string name, VolumeProfile profile, float priority, float weight)
+        {
+            GameObject go = new GameObject(name);
+            Volume vol = go.AddComponent<Volume>();
+            vol.isGlobal = true;
+            vol.sharedProfile = profile;
+            vol.priority = priority;
+            vol.weight = weight;
+            return vol;
+        }
+
+        private static IndoorZoneTrigger BuildIndoorTrigger(
+            Transform pavilion, BuildingFloorLayer layer,
+            (XianxiaCameraRig rig, CutawayShaderGlobals globals) rigRefs,
+            CultivatorController player, Transform furnaceAnchor)
+        {
+            GameObject go = new GameObject("IndoorZone_Trigger");
+            go.transform.SetParent(pavilion, false);
+            go.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+            BoxCollider col = go.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.size = new Vector3(7.4f, 3.0f, 6.4f);
+
+            IndoorZoneTrigger trigger = go.AddComponent<IndoorZoneTrigger>();
+            trigger.floorLevel = 0;
+            trigger.buildingFloorLayer = layer;
+            trigger.cameraRig = rigRefs.rig;
+            trigger.cutawayGlobals = rigRefs.globals;
+            trigger.player = player;
+            trigger.benchFocusAnchor = furnaceAnchor;
+            return trigger;
+        }
+
+        private static GameObject MakeBox(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+    }
+}

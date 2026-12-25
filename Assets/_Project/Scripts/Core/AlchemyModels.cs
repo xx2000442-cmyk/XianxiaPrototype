@@ -106,6 +106,35 @@ namespace Xianxia.Core
             Changed?.Invoke();
         }
 
+        public bool TryConsumeBestPill(out string recipeName, out PillQuality quality)
+        {
+            recipeName = null; quality = PillQuality.Ruined;
+            string bestKey = null; int bestScore = -1;
+            foreach (var kv in _pills)
+            {
+                if (kv.Value <= 0) continue;
+                int dot = kv.Key.IndexOf('·');
+                if (dot <= 0 || dot >= kv.Key.Length - 1) continue;
+                PillQuality q = ParseQuality(kv.Key.Substring(0, dot));
+                if ((int)q > bestScore)
+                {
+                    bestScore = (int)q; bestKey = kv.Key;
+                    quality = q; recipeName = kv.Key.Substring(dot + 1);
+                }
+            }
+            if (bestKey == null) return false;
+            int left = _pills[bestKey] - 1;
+            if (left <= 0) _pills.Remove(bestKey); else _pills[bestKey] = left;
+            Changed?.Invoke();
+            return true;
+        }
+
+        private static PillQuality ParseQuality(string s) => s switch
+        {
+            "极品" => PillQuality.Supreme, "上品" => PillQuality.High,
+            "中品" => PillQuality.Medium, "下品" => PillQuality.Low, _ => PillQuality.Ruined
+        };
+
         public int GetTotalPills()
         {
             int sum = 0;

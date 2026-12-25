@@ -24,6 +24,7 @@ namespace Xianxia.Runtime
         public bool externalInteractOverride;
         public XianxiaCameraRig cameraRig;
         public Transform furnaceTarget;
+        public PlayerInteractionController interaction;
 
         private CharacterController _controller;
         private Vector3 _horizontalVelocity;
@@ -59,6 +60,7 @@ namespace Xianxia.Runtime
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            if (interaction == null) interaction = GetComponent<PlayerInteractionController>();
         }
 
         private void Update()
@@ -112,10 +114,12 @@ namespace Xianxia.Runtime
                 FacingDirection = new Vector2(moveDir.x, moveDir.z).normalized;
             }
 
+            var cult = interaction != null ? interaction.Cultivation : null;
             IsSprinting = IsMoving && !_isFlying && kb != null && kb.leftShiftKey.isPressed;
-            IsFlightBoosting = _isFlying && kb != null && kb.leftShiftKey.isPressed;
+            IsFlightBoosting = _isFlying && IsMoving && kb != null && kb.leftShiftKey.isPressed && (cult == null || cult.HasBoostStamina);
             float dt = Time.deltaTime;
-            float targetSpeed = _isFlying ? (IsFlightBoosting ? flightBoostSpeed : flightSpeed) : (IsSprinting ? sprintSpeed : walkSpeed);
+            float boostSpd = flightBoostSpeed + (cult != null ? cult.FlightSpeedBonus : 0f);
+            float targetSpeed = _isFlying ? (IsFlightBoosting ? boostSpd : flightSpeed + (cult != null ? cult.FlightSpeedBonus * 0.4f : 0f)) : (IsSprinting ? sprintSpeed : walkSpeed);
             Vector3 targetHoriz = _isBenchFocused ? Vector3.zero : moveDir * targetSpeed;
             if (_isFlying)
             {

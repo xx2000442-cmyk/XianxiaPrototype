@@ -9,6 +9,9 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
         _UpwardNormalBias("Upward Normal Bias", Range(0.0, 1.0)) = 0.72
         _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.08
         _SpriteUvRect("Sprite UV Rect (xy=off, zw=scale)", Vector) = (0, 0, 1, 1)
+        _BankRadians("Flight Bank Radians", Float) = 0.0
+        _RimStrength("Silhouette Rim Strength", Range(0.0, 1.0)) = 0.28
+        _RimColor("Rim Tint", Color) = (0.90, 0.96, 1.0, 1.0)
     }
 
     SubShader
@@ -35,6 +38,9 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
             half _UpwardNormalBias;
             half _Smoothness;
             float4 _SpriteUvRect;
+            float _BankRadians;
+            half _RimStrength;
+            half4 _RimColor;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -57,10 +63,14 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
 
             float tiltRad = radians(_TiltDegrees);
             float3 upTilted = float3(0.0, cos(tiltRad), 0.0) + forwardXZ * sin(tiltRad);
+            float cosB = cos(_BankRadians);
+            float sinB = sin(_BankRadians);
+            float3 rightRot = rightXZ * cosB + upTilted * sinB;
+            float3 upRot = -rightXZ * sinB + upTilted * cosB;
 
             positionWS = pivotWS
-                + rightXZ * (positionOS.x * scaleWS.x)
-                + upTilted * (positionOS.y * scaleWS.y);
+                + rightRot * (positionOS.x * scaleWS.x)
+                + upRot * (positionOS.y * scaleWS.y);
 
             normalWS = normalize(lerp(-forwardXZ, float3(0.0, 1.0, 0.0), _UpwardNormalBias));
         }
@@ -142,13 +152,15 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 inputData.positionWS = input.positionWS;
                 inputData.normalWS = normalize(input.normalWS);
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
-                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS, false);
+                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS + _MainLightPosition.xyz * 0.55, false);
                 inputData.bakedGI = SampleSHPixel(input.vertexSH, inputData.normalWS);
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 inputData.preExposureMultiplier = GetPreExposureMultiplier();
 
                 URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
                     inputData, surfaceData, false, true, false, false, true, false, true);
+                half ndv = saturate(dot(inputData.normalWS, inputData.viewDirectionWS));
+                color.rgb += _RimColor.rgb * (pow(1.0 - ndv, 2.4) * _RimStrength);
                 color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
                 outColor = half4(color.rgb, 1.0);
                 #ifdef _WRITE_RENDERING_LAYERS

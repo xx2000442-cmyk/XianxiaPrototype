@@ -23,10 +23,14 @@ namespace Xianxia.Core
 
         private float _qualityAccum;
         private float _qualityWeight;
+        private readonly float _pressureMult;
+        private readonly float _instabilityMult;
 
-        public AlchemySession(RecipeDefinition recipe)
+        public AlchemySession(RecipeDefinition recipe, float pressureMult = 1f, float instabilityMult = 1f)
         {
             Recipe = recipe ?? throw new ArgumentNullException(nameof(recipe));
+            _pressureMult = pressureMult > 0.05f ? pressureMult : 1f;
+            _instabilityMult = instabilityMult > 0.05f ? instabilityMult : 1f;
         }
 
         public void SetFire(FireLevel fire)
@@ -70,7 +74,7 @@ namespace Xianxia.Core
                 float overheat = Temperature > Recipe.idealTempMax
                     ? (Temperature - Recipe.idealTempMax) * 0.08f
                     : 0f;
-                Pressure += (Recipe.pressureRate * fireMult + overheat) * dt;
+                Pressure += (Recipe.pressureRate * fireMult + overheat) * _pressureMult * dt;
             }
             if (Fire == FireLevel.Off) Pressure -= 12f * dt;
             else if (Fire == FireLevel.Low) Pressure -= 4f * dt;
@@ -89,8 +93,8 @@ namespace Xianxia.Core
                 _qualityWeight += dt;
             }
 
-            if (Temperature > Recipe.idealTempMax + 75f) Stability -= 16f * dt;
-            if (Pressure > 80f) Stability -= 24f * dt;
+            if (Temperature > Recipe.idealTempMax + 75f) Stability -= 16f * _instabilityMult * dt;
+            if (Pressure > 80f) Stability -= 24f * _instabilityMult * dt;
             Stability = Clamp(Stability, 0f, 100f);
 
             if (Stability <= 0f || Pressure >= 100f)

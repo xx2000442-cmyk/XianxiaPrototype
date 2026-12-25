@@ -77,12 +77,47 @@ namespace Xianxia.Editor
             var interactor = player.gameObject.GetComponent<PlayerInteractionController>();
             if (interactor == null) interactor = player.gameObject.AddComponent<PlayerInteractionController>();
             interactor.cultivator = player;
+            player.interaction = interactor;
             player.externalInteractOverride = true;
+
+            var cvfx = player.gameObject.GetComponent<CultivatorVfxController>() ?? player.gameObject.AddComponent<CultivatorVfxController>();
+            var auraGo = new GameObject("Cultivator_AuraPS"); auraGo.transform.SetParent(player.transform, false);
+            auraGo.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+            var auraPs = auraGo.AddComponent<ParticleSystem>();
+            var am = auraPs.main; am.loop = true; am.maxParticles = 140; am.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.3f);
+            am.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.8f); am.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
+            am.gravityModifier = -0.25f;
+            var aem = auraPs.emission; aem.rateOverTime = 0f;
+            var ash = auraPs.shape; ash.shapeType = ParticleSystemShapeType.Circle; ash.radius = 0.55f; ash.rotation = new Vector3(-90f, 0f, 0f);
+            var ar = auraPs.GetComponent<ParticleSystemRenderer>(); ar.sharedMaterial = vfxAssets.addMat; ar.shadowCastingMode = ShadowCastingMode.Off;
+            var alGo = new GameObject("Cultivator_AuraLight"); alGo.transform.SetParent(player.transform, false);
+            alGo.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+            var al = alGo.AddComponent<Light>(); al.type = LightType.Point; al.range = 6.5f; al.intensity = 0f; al.shadows = LightShadows.None;
+            cvfx.auraParticles = auraPs; cvfx.auraLight = al;
+            interactor.cultivatorVfx = cvfx;
+
+            var medGo = GameObject.Find("Floor1_MeditationMat");
+            MeditationStation medStation = null;
+            if (medGo != null)
+            {
+                medStation = medGo.GetComponent<MeditationStation>() ?? medGo.AddComponent<MeditationStation>();
+                medStation.highlightRenderers = new[] { medGo.GetComponent<Renderer>() };
+            }
+            var shelfGo = GameObject.Find("Floor1_ScriptureShelf");
+            ScriptureShelfStation shelfStation = null;
+            if (shelfGo != null)
+            {
+                shelfStation = shelfGo.GetComponent<ScriptureShelfStation>() ?? shelfGo.AddComponent<ScriptureShelfStation>();
+                shelfStation.highlightRenderers = new[] { shelfGo.GetComponent<Renderer>() };
+            }
 
             var hudGo = new GameObject("AlchemyHud_UI");
             var hud = hudGo.AddComponent<AlchemyHudView>();
             hud.interactor = interactor;
             hud.furnace = station;
+            var cultHud = hudGo.AddComponent<CultivationHudPanel>();
+            cultHud.hud = hud; cultHud.interactor = interactor;
+            cultHud.meditation = medStation; cultHud.scripture = shelfStation;
         }
 
         private static void BuildHerbNode(

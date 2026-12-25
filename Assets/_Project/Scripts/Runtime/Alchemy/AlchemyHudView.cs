@@ -14,6 +14,7 @@ namespace Xianxia.Runtime
         public PlayerInteractionController interactor;
         public AlchemyFurnaceStation furnace;
         public SpatialLightingController lighting;
+        public Transform CanvasRoot { get; private set; }
 
         private Font _font;
         private Text _inventoryText, _promptText, _toastText, _recipeInfoText, _statusText, _controlsText;
@@ -62,6 +63,7 @@ namespace Xianxia.Runtime
             scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
             Transform root = canvasGo.transform;
+            CanvasRoot = root;
 
             var ctrlBar = MakePanel("ControlsBar", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(610, 40), new Color(0.07f, 0.09f, 0.12f, 0.78f), true);
             _controlsText = MakeText("ControlsTxt", ctrlBar, "时辰：正午（T 切换）  |  V 视角  |  Tab 御剑  |  Space/Ctrl 升降  |  [/] 圆窗", 16, TextAnchor.MiddleLeft, new Vector2(14, 0), new Vector2(582, 40), new Color(0.92f, 0.91f, 0.86f));
@@ -138,7 +140,7 @@ namespace Xianxia.Runtime
                 {
                     string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
                     _lastTimeLabel = label;
-                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  P 画风  |  [/] 圆窗";
+                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风  |  [/] 圆窗";
                 }
                 if (next != _lastCtrlText) { _lastCtrlText = next; _controlsText.text = next; }
             }

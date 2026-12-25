@@ -12,20 +12,24 @@ namespace Xianxia.Runtime
     public sealed class PlayerInteractionController : MonoBehaviour
     {
         public CultivatorController cultivator;
+        public CultivatorVfxController cultivatorVfx;
         public float interactRange = 3.3f;
 
         public AlchemyConfigData Config { get; private set; }
         public PlayerInventory Inventory { get; } = new PlayerInventory();
+        public CultivationState Cultivation { get; } = new CultivationState();
         public IInteractable FocusedTarget { get; private set; }
         public string ToastMessage { get; private set; }
         public float ToastRemaining { get; private set; }
         public bool IsPanelOpen { get; set; }
+        public bool IsMeditating { get; set; }
 
         private readonly List<IInteractable> _interactables = new List<IInteractable>(24);
 
         private void Awake()
         {
             if (cultivator == null) cultivator = GetComponent<CultivatorController>();
+            if (cultivatorVfx == null) cultivatorVfx = GetComponent<CultivatorVfxController>();
             LoadConfig();
         }
 
@@ -48,9 +52,26 @@ namespace Xianxia.Runtime
             ToastRemaining = duration;
         }
 
+        public bool ConsumeBestPill()
+        {
+            if (!Inventory.TryConsumeBestPill(out string rName, out PillQuality q))
+            {
+                ShowToast("灵囊中暂无可用丹药");
+                return false;
+            }
+            Cultivation.ApplyPillEffect(rName, q, out string fx);
+            Color tint = rName == "回春丹" ? new Color(0.40f, 0.96f, 0.62f, 1f) : (rName == "筑基灵丹" ? new Color(1.0f, 0.72f, 0.28f, 1f) : new Color(0.42f, 0.88f, 1.0f, 1f));
+            cultivatorVfx?.PlayPillConsumeFx(tint);
+            ShowToast($"服下 {PlayerInventory.QualityName(q)}·{rName}：{fx}", 3.4f);
+            return true;
+        }
+
         private void Update()
         {
             if (ToastRemaining > 0f) ToastRemaining = Mathf.Max(0f, ToastRemaining - Time.deltaTime);
+            Cultivation.Tick(Time.deltaTime, cultivator != null && cultivator.IsFlightBoosting, IsMeditating);
+            if (Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame)
+                ConsumeBestPill();
 
             if (IsPanelOpen || (cultivator != null && cultivator.IsFlying))
             {

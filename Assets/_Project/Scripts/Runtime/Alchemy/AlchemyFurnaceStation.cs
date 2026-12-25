@@ -90,7 +90,7 @@ namespace Xianxia.Runtime
                 ActiveInteractor.ShowToast($"药材不足，无法开炼「{recipe.displayName}」");
                 return;
             }
-            ActiveSession = new AlchemySession(recipe);
+            ActiveSession = new AlchemySession(recipe, ActiveInteractor.Cultivation.AlchemyPressureMult, ActiveInteractor.Cultivation.AlchemyInstabilityMult);
             XianxiaProceduralSfx.PlayFireTick((int)FireLevel.Low);
             ActiveInteractor.ShowToast($"起炉炼制「{recipe.displayName}」！控温 [0-3] / 泄压 [Space]");
         }

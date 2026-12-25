@@ -15,9 +15,19 @@ namespace Xianxia.Runtime
     {
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly int SpriteUvRectId = Shader.PropertyToID("_SpriteUvRect");
+        private static readonly int BankRadiansId = Shader.PropertyToID("_BankRadians");
 
-        public CharacterVisualMode visualMode = CharacterVisualMode.AutoIndoorPixel;
+        public CharacterVisualMode visualMode = CharacterVisualMode.AlwaysPixel;
         public string CurrentVisualModeLabel => visualMode == CharacterVisualMode.AlwaysPixel ? "全域像素" : (visualMode == CharacterVisualMode.Always3D ? "全域3D" : "室外3D/室内像素");
+
+        [Header("External Sprite Sheet Layout")]
+        public int spriteCols = 4;
+        public int spriteRows = 3;
+        public int rowFront = 2;
+        public int rowBack = 1;
+        public int rowSide = 0;
+        public float walkFps = 7.2f;
+        public float idleFps = 1.8f;
 
         public CultivatorController controller;
         public XianxiaCameraRig cameraRig;
@@ -32,7 +42,7 @@ namespace Xianxia.Runtime
         public float breathAmplitude = 0.035f;
         public float breathSpeed = 2.6f;
 
-        private Vector3 _baseLocalScale, _mountBaseLocalPos;
+        private Vector3 _baseLocalScale, _mountBaseLocalPos, _spriteBaseLocalPos;
         private Camera _mainCam;
         private float _flightVisualBlend, _prevYaw, _bankRoll, _flightPitch, _walkAnimTimer;
         private MaterialPropertyBlock _auraMpb, _spriteMpb;
@@ -41,6 +51,7 @@ namespace Xianxia.Runtime
         {
             _baseLocalScale = transform.localScale;
             if (mountSwordRoot != null) _mountBaseLocalPos = mountSwordRoot.localPosition;
+            if (spriteRenderer != null) _spriteBaseLocalPos = spriteRenderer.transform.localPosition;
             _prevYaw = transform.eulerAngles.y;
             _mainCam = Camera.main;
             EnforceShadowProxySetup();
@@ -73,8 +84,7 @@ namespace Xianxia.Runtime
 
             bool hideInFirstPerson = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
             bool isIndoor = cameraRig != null && (cameraRig.CurrentMode == SpatialCameraMode.Indoor || cameraRig.CurrentMode == SpatialCameraMode.BenchFocus);
-            bool isFlyingNow = controller != null && controller.IsFlying;
-            bool usePixelSprite = !hideInFirstPerson && !isFlyingNow && spriteRenderer != null
+            bool usePixelSprite = !hideInFirstPerson && spriteRenderer != null
                 && (visualMode == CharacterVisualMode.AlwaysPixel || (visualMode == CharacterVisualMode.AutoIndoorPixel && isIndoor));
 
             if (spriteRenderer != null)
@@ -105,28 +115,34 @@ namespace Xianxia.Runtime
                 float dotFwd = Vector3.Dot(facing, camFwdXZ);
                 float dotRight = Vector3.Dot(facing, camRightXZ);
                 int row; bool flipX = false;
-                if (Mathf.Abs(dotRight) > Mathf.Abs(dotFwd) * 1.08f) { row = 0; flipX = dotRight < 0f; }
-                else if (dotFwd > 0f) row = 1;
-                else row = 2;
+                if (Mathf.Abs(dotRight) > Mathf.Abs(dotFwd) * 1.08f) { row = rowSide; flipX = dotRight < 0f; }
+                else if (dotFwd > 0f) row = rowBack;
+                else row = rowFront;
 
+                int cols = Mathf.Max(1, spriteCols), rows = Mathf.Max(1, spriteRows);
                 int col;
-                if (controller != null && controller.IsMoving)
+                if (controller != null && controller.IsMoving && !controller.IsFlying)
                 {
-                    _walkAnimTimer += Time.deltaTime * 7.2f;
+                    _walkAnimTimer += Time.deltaTime * walkFps;
                     int[] cycle = { 1, 0, 3, 2 };
-                    col = cycle[((int)_walkAnimTimer) & 3];
+                    col = cycle[((int)_walkAnimTimer) & 3] % cols;
                 }
                 else
                 {
-                    _walkAnimTimer += Time.deltaTime * 1.8f;
-                    col = (((int)_walkAnimTimer) & 1) == 0 ? 0 : 2;
+                    _walkAnimTimer += Time.deltaTime * idleFps;
+                    col = ((((int)_walkAnimTimer) & 1) == 0 ? 0 : 2) % cols;
                 }
                 const float eps = 0.0005f;
-                float u0 = col * 0.25f + eps, uW = 0.25f - 2f * eps;
-                float v0 = row / 3f + eps, vH = 1f / 3f - 2f * eps;
+                float uStep = 1f / cols, vStep = 1f / rows;
+                float u0 = col * uStep + eps, uW = uStep - 2f * eps;
+                float v0 = row * vStep + eps, vH = vStep - 2f * eps;
+                bool flyingNow = controller != null && controller.IsFlying;
+                float hoverY = flyingNow ? (0.09f + Mathf.Sin(Time.time * 4.2f) * 0.025f) : 0f;
                 if (_spriteMpb == null) _spriteMpb = new MaterialPropertyBlock();
                 _spriteMpb.SetVector(SpriteUvRectId, flipX ? new Vector4(u0 + uW, v0, -uW, vH) : new Vector4(u0, v0, uW, vH));
+                _spriteMpb.SetFloat(BankRadiansId, flyingNow ? (_bankRoll * Mathf.Deg2Rad) : 0f);
                 spriteRenderer.SetPropertyBlock(_spriteMpb);
+                spriteRenderer.transform.localPosition = _spriteBaseLocalPos + Vector3.up * hoverY;
                 spriteRenderer.transform.localScale = new Vector3(1f, scaleY, 1f);
             }
 

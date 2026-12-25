@@ -10,6 +10,7 @@ namespace Xianxia.Runtime
     public sealed class PixelBillboardVisual : MonoBehaviour
     {
         public CultivatorController controller;
+        public XianxiaCameraRig cameraRig;
         public Renderer spriteRenderer;
         public Renderer shadowProxyRenderer;
         public float breathAmplitude = 0.035f;
@@ -45,6 +46,12 @@ namespace Xianxia.Runtime
             if (_mainCam == null)
             {
                 _mainCam = Camera.main;
+            }
+
+            if (spriteRenderer != null)
+            {
+                bool hideInFirstPerson = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
+                spriteRenderer.enabled = !hideInFirstPerson;
             }
 
             float freq = (controller != null && controller.IsMoving) ? breathSpeed * 2.5f : breathSpeed;

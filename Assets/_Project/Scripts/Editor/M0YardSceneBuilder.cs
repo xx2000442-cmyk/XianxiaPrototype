@@ -44,6 +44,7 @@ namespace Xianxia.Editor
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, furnaceAnchor, profiles);
             playerRefs.controller.cameraRig = rigRefs.rig;
             playerRefs.controller.furnaceTarget = furnaceAnchor;
+            if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
 
             IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs, playerRefs.controller, furnaceAnchor);
 
@@ -69,10 +70,10 @@ namespace Xianxia.Editor
             GameObject sunGo = new GameObject("Sun_DirectionalLight");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1.0f, 0.94f, 0.84f);
-            sun.intensity = 1.25f;
+            sun.color = new Color(1.0f, 0.91f, 0.76f);
+            sun.intensity = 1.35f;
             sun.shadows = LightShadows.Soft;
-            sunGo.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(34f, -42f, 0f);
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.36f, 0.44f, 0.58f);
@@ -87,7 +88,7 @@ namespace Xianxia.Editor
         private struct MaterialSet
         {
             public Material stone, wood, wallPlaster, wallCap, roof, cliff, mountain;
-            public Material bamboo, bambooPole, bronze, emissiveCore, cultivator;
+            public Material bamboo, bambooPole, bronze, emissiveCore, cultivator, lightBeam;
         }
 
         private struct VolumeProfileSet
@@ -112,7 +113,7 @@ namespace Xianxia.Editor
 
             MaterialSet m;
             m.stone = MakeMat("Mat_StoneTile", cutShader, tStone, Color.white, 0.15f, 0f, false, false, 0.6f, new Vector2(12, 12));
-            m.wood = MakeMat("Mat_WoodFloor", cutShader, tWood, Color.white, 0.55f, 0f, false, false, 0f, new Vector2(4, 3.5f));
+            m.wood = MakeMat("Mat_WoodFloor", cutShader, tWood, Color.white, 0.68f, 0f, false, false, 0f, new Vector2(4, 3.5f));
             m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, tWall, Color.white, 0.12f, 0f, false, false, 0.2f, Vector2.one);
             m.wallCap = MakeMat("Mat_WallCap", cutShader, tCap, Color.white, 0.15f, 0f, false, false, 0f, new Vector2(4, 1));
             m.roof = MakeMat("Mat_RoofTile", cutShader, tRoof, Color.white, 0.25f, 0f, false, false, 0.3f, new Vector2(6, 3));
@@ -130,6 +131,13 @@ namespace Xianxia.Editor
             m.cultivator.SetFloat("_TiltDegrees", 10f);
             m.cultivator.SetFloat("_UpwardNormalBias", 0.72f);
             EditorUtility.SetDirty(m.cultivator);
+
+            Shader beamShader = Shader.Find("Xianxia/URP/VolumetricLightBeam");
+            if (beamShader == null) throw new System.Exception("Missing shader Xianxia/URP/VolumetricLightBeam");
+            m.lightBeam = SaveOrLoadMat(MatDir + "/Mat_VolumetricLightBeam.mat", beamShader);
+            m.lightBeam.SetColor("_Color", new Color(1.0f, 0.90f, 0.68f, 0.14f));
+            m.lightBeam.SetFloat("_Softness", 0.35f);
+            EditorUtility.SetDirty(m.lightBeam);
             return m;
         }
 
@@ -334,9 +342,9 @@ namespace Xianxia.Editor
             MakeBox("SouthBase_L", rootGo.transform, new Vector3(-2.45f, 0.25f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), mats.wallCap);
             MakeBox("SouthBase_R", rootGo.transform, new Vector3(2.45f, 0.25f, -3.35f), new Vector3(3.1f, 0.5f, 0.3f), mats.wallCap);
 
-            Renderer northU = MakeBox("NorthUpper", rootGo.transform, new Vector3(0, 1.9f, 3.35f), new Vector3(8f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
-            Renderer eastU = MakeBox("EastUpper", rootGo.transform, new Vector3(3.85f, 1.9f, 0), new Vector3(0.3f, 2.8f, 6.4f), mats.wallPlaster).GetComponent<Renderer>();
-            Renderer westU = MakeBox("WestUpper", rootGo.transform, new Vector3(-3.85f, 1.9f, 0), new Vector3(0.3f, 2.8f, 6.4f), mats.wallPlaster).GetComponent<Renderer>();
+            layer.northUpperWallRenderers = BuildWindowedUpperWall("NorthUpper", rootGo.transform, new Vector3(0, 0, 3.35f), true, 8.0f, 3.2f, mats.wallPlaster, mats.wallCap);
+            layer.eastUpperWallRenderers = BuildWindowedUpperWall("EastUpper", rootGo.transform, new Vector3(3.85f, 0, 0), false, 6.4f, 2.8f, mats.wallPlaster, mats.wallCap);
+            layer.westUpperWallRenderers = BuildWindowedUpperWall("WestUpper", rootGo.transform, new Vector3(-3.85f, 0, 0), false, 6.4f, 2.8f, mats.wallPlaster, mats.wallCap);
             Renderer southUL = MakeBox("SouthUpper_L", rootGo.transform, new Vector3(-2.45f, 1.9f, -3.35f), new Vector3(3.1f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
             Renderer southUR = MakeBox("SouthUpper_R", rootGo.transform, new Vector3(2.45f, 1.9f, -3.35f), new Vector3(3.1f, 2.8f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
             Renderer southTop = MakeBox("SouthUpper_DoorLintel", rootGo.transform, new Vector3(0, 2.85f, -3.35f), new Vector3(1.8f, 0.9f, 0.3f), mats.wallPlaster).GetComponent<Renderer>();
@@ -345,12 +353,52 @@ namespace Xianxia.Editor
             Renderer roofMid = MakeBox("Roof_Tier2", rootGo.transform, new Vector3(0, 4.15f, 0), new Vector3(7.4f, 0.85f, 6.4f), mats.roof).GetComponent<Renderer>();
             Renderer roofRidge = MakeBox("Roof_Ridge", rootGo.transform, new Vector3(0, 4.75f, 0), new Vector3(5.6f, 0.4f, 0.9f), mats.wallCap).GetComponent<Renderer>();
 
-            layer.northUpperWallRenderers = new[] { northU };
-            layer.eastUpperWallRenderers = new[] { eastU };
-            layer.westUpperWallRenderers = new[] { westU };
+            BuildLightBeam("LightBeam_WestWindow", rootGo.transform, new Vector3(-2.2f, 1.3f, 0.2f), Quaternion.Euler(34f, 90f, 0f), new Vector3(2.4f, 4.0f, 1f), mats.lightBeam);
+            BuildLightBeam("LightBeam_SouthDoor", rootGo.transform, new Vector3(0.1f, 1.2f, -1.8f), Quaternion.Euler(38f, 15f, 0f), new Vector3(1.7f, 3.6f, 1f), mats.lightBeam);
+
             layer.southUpperWallRenderers = new[] { southUL, southUR, southTop };
             layer.roofRenderers = new[] { roofLow, roofMid, roofRidge };
             return (rootGo.transform, layer);
+        }
+
+        private static Renderer[] BuildWindowedUpperWall(
+            string prefix, Transform parent, Vector3 center, bool alongX,
+            float totalLen, float winLen, Material wallMat, Material frameMat)
+        {
+            float sideLen = (totalLen - winLen) * 0.5f;
+            float sideOff = winLen * 0.5f + sideLen * 0.5f;
+            Vector3 P(float along, float y) => alongX
+                ? center + new Vector3(along, y, 0f)
+                : center + new Vector3(0f, y, along);
+            Vector3 S(float len, float h, float thick) => alongX
+                ? new Vector3(len, h, thick)
+                : new Vector3(thick, h, len);
+
+            return new[]
+            {
+                MakeBox(prefix + "_L", parent, P(-sideOff, 1.9f), S(sideLen, 2.8f, 0.3f), wallMat).GetComponent<Renderer>(),
+                MakeBox(prefix + "_R", parent, P(sideOff, 1.9f), S(sideLen, 2.8f, 0.3f), wallMat).GetComponent<Renderer>(),
+                MakeBox(prefix + "_Sill", parent, P(0f, 0.85f), S(winLen, 0.7f, 0.3f), wallMat).GetComponent<Renderer>(),
+                MakeBox(prefix + "_Lintel", parent, P(0f, 2.95f), S(winLen, 0.7f, 0.3f), wallMat).GetComponent<Renderer>(),
+                MakeBox(prefix + "_MullionV1", parent, P(-winLen * 0.22f, 1.9f), S(0.11f, 1.4f, 0.14f), frameMat).GetComponent<Renderer>(),
+                MakeBox(prefix + "_MullionV2", parent, P(winLen * 0.22f, 1.9f), S(0.11f, 1.4f, 0.14f), frameMat).GetComponent<Renderer>(),
+                MakeBox(prefix + "_MullionH", parent, P(0f, 1.92f), S(winLen, 0.11f, 0.14f), frameMat).GetComponent<Renderer>()
+            };
+        }
+
+        private static void BuildLightBeam(string name, Transform parent, Vector3 localPos, Quaternion rot, Vector3 scale, Material mat)
+        {
+            GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            beam.name = name;
+            beam.transform.SetParent(parent, false);
+            beam.transform.localPosition = localPos;
+            beam.transform.localRotation = rot;
+            beam.transform.localScale = scale;
+            Object.DestroyImmediate(beam.GetComponent<Collider>());
+            Renderer ren = beam.GetComponent<Renderer>();
+            ren.sharedMaterial = mat;
+            ren.shadowCastingMode = ShadowCastingMode.Off;
+            ren.receiveShadows = false;
         }
 
         private static Transform BuildInteriorProps(Transform pavilion, MaterialSet mats)
@@ -387,7 +435,7 @@ namespace Xianxia.Editor
             return furnace.transform;
         }
 
-        private static (Transform root, CultivatorController controller) BuildCultivatorPlayer(Material spriteMat)
+        private static (Transform root, CultivatorController controller, PixelBillboardVisual visual) BuildCultivatorPlayer(Material spriteMat)
         {
             GameObject player = new GameObject("Cultivator_Player");
             player.transform.position = new Vector3(0f, 0.05f, -5.8f);
@@ -421,7 +469,7 @@ namespace Xianxia.Editor
             vis.controller = ctrl;
             vis.spriteRenderer = spriteRen;
             vis.shadowProxyRenderer = proxyRen;
-            return (player.transform, ctrl);
+            return (player.transform, ctrl, vis);
         }
 
         private static (XianxiaCameraRig rig, CutawayShaderGlobals globals) BuildCameraAndVolumes(

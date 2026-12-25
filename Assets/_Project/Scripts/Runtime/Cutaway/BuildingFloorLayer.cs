@@ -21,7 +21,7 @@ namespace Xianxia.Runtime
         public Renderer[] westUpperWallRenderers = new Renderer[0];
 
         [Range(0f, 0.8f)]
-        public float wallCullDotThreshold = 0.25f;
+        public float wallCullDotThreshold = 0.18f;
 
         private bool _wasInside;
 

@@ -21,11 +21,18 @@ namespace Xianxia.Runtime
         private float _verticalVelocity;
         private bool _isFlying;
         private bool _isBenchFocused;
+        private bool _preferFirstPersonOutdoors;
 
         public Vector2 FacingDirection { get; private set; } = new Vector2(0f, -1f);
         public bool IsFlying => _isFlying;
         public bool IsBenchFocused => _isBenchFocused;
+        public bool PreferFirstPersonOutdoors => _preferFirstPersonOutdoors;
         public bool IsMoving { get; private set; }
+
+        public void SetFirstPersonPreference(bool enabled)
+        {
+            _preferFirstPersonOutdoors = enabled;
+        }
 
         private void Awake()
         {
@@ -37,6 +44,11 @@ namespace Xianxia.Runtime
             Keyboard kb = Keyboard.current;
             if (kb != null)
             {
+                if (kb.vKey.wasPressedThisFrame)
+                {
+                    _preferFirstPersonOutdoors = !_preferFirstPersonOutdoors;
+                }
+
                 if (kb.tabKey.wasPressedThisFrame)
                 {
                     _isFlying = !_isFlying;

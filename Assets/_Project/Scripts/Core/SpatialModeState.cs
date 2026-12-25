@@ -20,13 +20,22 @@ namespace Xianxia.Core
         private bool _flightRequested;
         private bool _benchFocusActive;
         private bool _confirmedIndoor;
+        private bool _preferFirstPersonOutdoors;
         private float _indoorTransitionTimer;
 
         public SpatialCameraMode CurrentMode { get; private set; } = SpatialCameraMode.Outdoor;
         public int CurrentFloorLevel { get; private set; }
         public bool IsConfirmedIndoor => _confirmedIndoor;
+        public bool PreferFirstPersonOutdoors => _preferFirstPersonOutdoors;
+        public bool IsFirstPersonActive =>
+            _preferFirstPersonOutdoors && (CurrentMode == SpatialCameraMode.Outdoor || CurrentMode == SpatialCameraMode.Flight);
 
         public event Action<SpatialCameraMode, SpatialCameraMode> OnModeChanged;
+
+        public void SetOutdoorFirstPerson(bool enabled)
+        {
+            _preferFirstPersonOutdoors = enabled;
+        }
 
         public SpatialModeController(float confirmDelaySeconds = 0.25f)
         {

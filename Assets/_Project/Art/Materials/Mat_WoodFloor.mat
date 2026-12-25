@@ -34,7 +34,7 @@ Material:
     - _Cutoff: 0.5
     - _ExteriorDimStrength: 0
     - _Metallic: 0
-    - _Smoothness: 0.55
+    - _Smoothness: 0.68
     - _UseDitherCutaway: 0
     - _UseSharpBilinear: 1
     m_Colors:

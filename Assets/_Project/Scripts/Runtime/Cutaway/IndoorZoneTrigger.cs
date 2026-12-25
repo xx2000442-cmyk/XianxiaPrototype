@@ -29,6 +29,23 @@ namespace Xianxia.Runtime
             _modeController = new SpatialModeController(hysteresisSeconds);
         }
 
+        private void OnEnable()
+        {
+            if (cameraRig != null)
+                cameraRig.OnScrollRequestFirstPerson += HandleScrollFirstPerson;
+        }
+
+        private void OnDisable()
+        {
+            if (cameraRig != null)
+                cameraRig.OnScrollRequestFirstPerson -= HandleScrollFirstPerson;
+        }
+
+        private void HandleScrollFirstPerson(bool wantFirstPerson)
+        {
+            if (player != null) player.SetFirstPersonPreference(wantFirstPerson);
+        }
+
         private void OnTriggerEnter(Collider other)
         {
             if (IsPlayerCollider(other))
@@ -53,6 +70,7 @@ namespace Xianxia.Runtime
             {
                 _modeController.SetFlightRequested(player.IsFlying);
                 _modeController.SetBenchFocus(player.IsBenchFocused);
+                _modeController.SetOutdoorFirstPerson(player.PreferFirstPersonOutdoors);
             }
 
             SpatialCameraMode mode = _modeController.Tick(Time.deltaTime);
@@ -61,6 +79,7 @@ namespace Xianxia.Runtime
             if (cameraRig != null)
             {
                 cameraRig.SetMode(mode, mode == SpatialCameraMode.BenchFocus ? benchFocusAnchor : null);
+                cameraRig.SetFirstPerson(_modeController.IsFirstPersonActive);
             }
 
             if (buildingFloorLayer != null)
@@ -71,7 +90,8 @@ namespace Xianxia.Runtime
 
             if (cutawayGlobals != null)
             {
-                cutawayGlobals.cutawayEnabled = !inside;
+                bool fpActive = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
+                cutawayGlobals.cutawayEnabled = !inside && !fpActive;
             }
         }
 

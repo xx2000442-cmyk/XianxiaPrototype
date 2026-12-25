@@ -1,0 +1,47 @@
+{
+  "herbs": [
+    { "id": "qingmu_lotus", "displayName": "青木莲", "element": 0, "colorHex": "#5CC96B" },
+    { "id": "ninglu_grass", "displayName": "凝露草", "element": 4, "colorHex": "#56C2E8" },
+    { "id": "chiyang_ganoderma", "displayName": "赤阳芝", "element": 1, "colorHex": "#F27138" },
+    { "id": "xuanyan_ginseng", "displayName": "玄岩参", "element": 2, "colorHex": "#D4A955" }
+  ],
+  "recipes": [
+    {
+      "id": "juqi_pill",
+      "displayName": "聚气丹",
+      "idealTempMin": 320,
+      "idealTempMax": 520,
+      "brewSeconds": 11,
+      "pressureRate": 11,
+      "ingredients": [
+        { "herbId": "qingmu_lotus", "count": 1 },
+        { "herbId": "ninglu_grass", "count": 1 }
+      ]
+    },
+    {
+      "id": "huichun_pill",
+      "displayName": "回春丹",
+      "idealTempMin": 420,
+      "idealTempMax": 620,
+      "brewSeconds": 13,
+      "pressureRate": 14,
+      "ingredients": [
+        { "herbId": "qingmu_lotus", "count": 2 },
+        { "herbId": "xuanyan_ginseng", "count": 1 }
+      ]
+    },
+    {
+      "id": "zhuji_pill",
+      "displayName": "筑基灵丹",
+      "idealTempMin": 540,
+      "idealTempMax": 740,
+      "brewSeconds": 15,
+      "pressureRate": 17,
+      "ingredients": [
+        { "herbId": "chiyang_ganoderma", "count": 1 },
+        { "herbId": "ninglu_grass", "count": 1 },
+        { "herbId": "xuanyan_ginseng", "count": 1 }
+      ]
+    }
+  ]
+}

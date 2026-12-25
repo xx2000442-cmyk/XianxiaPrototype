@@ -150,6 +150,6 @@ XianxiaPrototype/
 | 里程碑 | 范围 | 验收门禁 |
 | :--- | :--- | :--- |
 | **M0（当前）** | 「悬崖炼丹小院」最小视效、地形与景观骨架 | `256m × 256m` Unity `Terrain`（`513` 高度图 + `512` 4 层白盒 Splatmap + `Terrain/Lit` 逐像素实例化法线 + 随地形起伏御剑飞行）；SSR 灵泉水池（`SpiritWaterLit`）、深度软化双层云海（`CloudSeaMist`）、西南悬崖石阶观景台、东侧木栈道与观云亭、`T` 键正午/黄昏/星夜切换；URP 17.7 现代光栅化与 `ShadowsOnly` 剖切全部 0 报错 |
-| **M1** | 室内炼丹垂直切片（纯 C# 五行/温度/灵压模拟） | “采草 → 进屋剖切 → 控火炼丹 → 成丹/炸炉反作用于室温” 完整闭环可玩 |
+| **M1（当前）** | 室内炼丹垂直切片（纯 C# 五行/温度/灵压模拟） | `Resources/Data/alchemy_config.json` + 零引擎依赖 `Xianxia.Core`（`PlayerInventory / AlchemySession`）；12 株五行灵草 + URP Render Graph `XianxiaInteractOutlineFeature` 交互高亮描边；`AlchemyFurnaceStation` 联动丹炉光影与爆发；`InputSystemUIInputModule` 中文 uGUI 灵囊/提示/控火面板 |
 | **M2** | 内外一体建造与 Room 温灵场耦合 | 把丹房墙换成寒玉砖后降温曲线真实变化；新建二楼进门自动分层剖切 |
 | **M3** | 双级区块无缝御剑大世界与 NPC 演化 | `256m` HLOD + `64m` 近景分帧加载 + Floating Origin 五点校验 + 灵脉 PCG |

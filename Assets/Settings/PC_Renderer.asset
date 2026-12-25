@@ -43,7 +43,8 @@ MonoBehaviour:
   - {fileID: 5594790616912415734}
   - {fileID: 1190303096830585629}
   - {fileID: -7367663175145416755}
-  m_RendererFeatureMap: ad6b866f10d7b46cf6cbc0716cb0a44d1d6ba22d5cce8410cd17bbb460cdc099l
+  - {fileID: 433657372090220525}
+  m_RendererFeatureMap: ad6b866f10d7b46cf6cbc0716cb0a44d1d6ba22d5cce8410cd17bbb460cdc099edbfaa1115a90406l
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
@@ -75,6 +76,20 @@ MonoBehaviour:
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 0
   m_TileOnlyMode: 0
+--- !u!114 &433657372090220525
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1964918731deb3340914aa30da4b5cc4, type: 3}
+  m_Name: XianxiaInteractOutlineFeature
+  m_EditorClassIdentifier: Xianxia.Runtime::Xianxia.Runtime.XianxiaInteractOutlineFeature
+  m_Active: 1
+  m_Shader: {fileID: 4800000, guid: 30160282fff05444db502f54e379b5fc, type: 3}
 --- !u!114 &1190303096830585629
 MonoBehaviour:
   m_ObjectHideFlags: 1

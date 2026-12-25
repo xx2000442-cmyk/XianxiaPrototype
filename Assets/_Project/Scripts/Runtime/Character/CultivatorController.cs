@@ -17,6 +17,7 @@ namespace Xianxia.Runtime
         public float flightHeight = 3.6f;
         public float gravity = -18f;
         public float benchInteractDistance = 3.0f;
+        public bool externalInteractOverride;
         public XianxiaCameraRig cameraRig;
         public Transform furnaceTarget;
 
@@ -41,6 +42,11 @@ namespace Xianxia.Runtime
             _preferFirstPersonOutdoors = enabled;
         }
 
+        public void SetBenchFocus(bool focused)
+        {
+            _isBenchFocused = focused && !_isFlying;
+        }
+
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
@@ -62,7 +68,7 @@ namespace Xianxia.Runtime
                     if (_isFlying) _isBenchFocused = false;
                 }
 
-                if (kb.fKey.wasPressedThisFrame && furnaceTarget != null && !_isFlying)
+                if (!externalInteractOverride && kb.fKey.wasPressedThisFrame && furnaceTarget != null && !_isFlying)
                 {
                     float dist = Vector3.Distance(transform.position, furnaceTarget.position);
                     if (_isBenchFocused || dist <= benchInteractDistance)

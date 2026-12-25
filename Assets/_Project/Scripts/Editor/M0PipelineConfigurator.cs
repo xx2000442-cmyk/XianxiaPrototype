@@ -84,6 +84,14 @@ namespace Xianxia.Editor
                 EditorUtility.SetDirty(volFeature);
             }
 
+            var outlineFeature = EnsureRendererFeature(
+                rendererData, typeof(XianxiaInteractOutlineFeature)) as XianxiaInteractOutlineFeature;
+            if (outlineFeature != null)
+            {
+                outlineFeature.shader = Shader.Find("Hidden/Xianxia/URP/InteractOutline");
+                EditorUtility.SetDirty(outlineFeature);
+            }
+
             EditorUtility.SetDirty(rendererData);
             rendererData.SetDirty();
             AssetDatabase.SaveAssets();

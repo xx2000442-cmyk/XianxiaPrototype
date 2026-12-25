@@ -39,6 +39,7 @@ namespace Xianxia.Runtime
         public Renderer[] mountSwordRenderers = new Renderer[0];
         public TrailRenderer swordTrail;
         public Renderer swordAuraRenderer;
+        public ParticleSystem swordSparkParticles;
         public float breathAmplitude = 0.035f;
         public float breathSpeed = 2.6f;
 
@@ -193,8 +194,13 @@ namespace Xianxia.Runtime
                 if (swordTrail != null)
                 {
                     swordTrail.emitting = isFlying && !hideInFirstPerson;
-                    swordTrail.widthMultiplier = Mathf.Lerp(swordTrail.widthMultiplier, isBoost ? 0.42f : 0.22f, dt * 8f);
-                    swordTrail.time = Mathf.Lerp(swordTrail.time, isBoost ? 0.56f : 0.38f, dt * 6f);
+                    swordTrail.widthMultiplier = Mathf.Lerp(swordTrail.widthMultiplier, isBoost ? 0.50f : 0.26f, dt * 8f);
+                    swordTrail.time = Mathf.Lerp(swordTrail.time, isBoost ? 0.68f : 0.44f, dt * 6f);
+                }
+                if (swordSparkParticles != null)
+                {
+                    var sem = swordSparkParticles.emission;
+                    sem.rateOverTime = (isFlying && !hideInFirstPerson) ? (isBoost ? 55f : 18f) : 0f;
                 }
                 if (swordAuraRenderer != null)
                 {

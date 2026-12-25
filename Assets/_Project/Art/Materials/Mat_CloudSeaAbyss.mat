@@ -25,12 +25,12 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _BaseFill: 0.72
+    - _BaseFill: 0.9
     - _EdgeFade: 0.28
     - _NoiseScale: 0.011
-    - _Opacity: 0.9
+    - _Opacity: 0.96
     - _SilverLining: 0.55
-    - _SoftDepth: 11
+    - _SoftDepth: 12.5
     - _WaveAmp: 2.4
     m_Colors:
     - _CloudColor: {r: 0.97999996, g: 0.97999996, b: 1, a: 1}

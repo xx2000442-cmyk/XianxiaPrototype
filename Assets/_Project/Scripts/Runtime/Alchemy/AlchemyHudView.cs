@@ -20,6 +20,10 @@ namespace Xianxia.Runtime
         private Text _inventoryText, _promptText, _toastText, _recipeInfoText, _statusText, _controlsText;
         private string _lastTimeLabel;
         private GameObject _promptPanel, _toastPanel, _furnacePanel;
+        private CanvasGroup _promptCg, _toastCg;
+        private RectTransform _promptRt, _toastRt;
+        private Image _ctrlTopLine, _promptTopLine;
+        private float _promptAlpha, _toastAlpha;
         private Image _tempFill, _tempIdealBand, _pressureFill, _stabilityFill, _progressFill;
         private Text _tempLabel, _pressureLabel, _stabilityLabel, _progressLabel, _brewBtnLabel;
         private Button[] _recipeButtons;
@@ -65,16 +69,22 @@ namespace Xianxia.Runtime
             Transform root = canvasGo.transform;
             CanvasRoot = root;
 
-            var ctrlBar = MakePanel("ControlsBar", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(610, 40), new Color(0.07f, 0.09f, 0.12f, 0.78f), true);
-            _controlsText = MakeText("ControlsTxt", ctrlBar, "时辰：正午（T 切换）  |  V 视角  |  Tab 御剑  |  Space/Ctrl 升降  |  [/] 圆窗", 16, TextAnchor.MiddleLeft, new Vector2(14, 0), new Vector2(582, 40), new Color(0.92f, 0.91f, 0.86f));
+            var ctrlBar = MakePanel("ControlsBar", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -20), new Vector2(520, 36), new Color(0.07f, 0.09f, 0.12f, 0.80f), true);
+            _ctrlTopLine = ctrlBar.Find("GoldTopLine")?.GetComponent<Image>();
+            _controlsText = MakeText("ControlsTxt", ctrlBar, "时辰：正午（T 切换）  |  V 视角  |  Tab 御剑  |  G 服丹  |  P 画风", 15, TextAnchor.MiddleLeft, new Vector2(14, 0), new Vector2(492, 36), new Color(0.92f, 0.91f, 0.86f));
             var invBox = MakePanel("InventoryBox", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -24), new Vector2(280, 220), new Color(0.08f, 0.10f, 0.13f, 0.78f), true);
             MakeText("InvTitle", invBox, "灵 囊", 22, TextAnchor.UpperLeft, new Vector2(16, -12), new Vector2(248, 30), new Color(0.98f, 0.85f, 0.45f));
             _inventoryText = MakeText("InvBody", invBox, "", 17, TextAnchor.UpperLeft, new Vector2(16, -46), new Vector2(248, 162), Color.white);
 
-            _promptPanel = MakePanel("PromptPanel", root, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 72), new Vector2(360, 48), new Color(0.06f, 0.08f, 0.11f, 0.82f), true).gameObject;
+            _promptRt = MakePanel("PromptPanel", root, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 72), new Vector2(360, 48), new Color(0.06f, 0.08f, 0.11f, 0.84f), true);
+            _promptPanel = _promptRt.gameObject;
+            _promptTopLine = _promptRt.Find("GoldTopLine")?.GetComponent<Image>();
+            _promptCg = _promptPanel.AddComponent<CanvasGroup>(); _promptCg.alpha = 0f; _promptCg.blocksRaycasts = false;
             _promptText = MakeText("PromptTxt", _promptPanel.transform, "", 22, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(360, 48), new Color(1f, 0.92f, 0.58f), true);
 
-            _toastPanel = MakePanel("ToastPanel", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(560, 46), new Color(0.10f, 0.14f, 0.12f, 0.88f), true).gameObject;
+            _toastRt = MakePanel("ToastPanel", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(560, 46), new Color(0.10f, 0.14f, 0.12f, 0.90f), true);
+            _toastPanel = _toastRt.gameObject;
+            _toastCg = _toastPanel.AddComponent<CanvasGroup>(); _toastCg.alpha = 0f; _toastCg.blocksRaycasts = false;
             _toastText = MakeText("ToastTxt", _toastPanel.transform, "", 21, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(540, 46), new Color(0.85f, 1f, 0.80f), true);
 
             BuildFurnacePanel(root);
@@ -144,16 +154,32 @@ namespace Xianxia.Runtime
                 }
                 if (next != _lastCtrlText) { _lastCtrlText = next; _controlsText.text = next; }
             }
+            if (_ctrlTopLine != null)
+            {
+                bool flying = interactor != null && interactor.cultivator != null && interactor.cultivator.IsFlying;
+                Color tgt = flying ? new Color(0.38f, 0.92f, 1.0f, 0.85f) : new Color(0.95f, 0.80f, 0.40f, 0.72f);
+                _ctrlTopLine.color = Color.Lerp(_ctrlTopLine.color, tgt, 1f - Mathf.Exp(-8f * Time.deltaTime));
+            }
             if (interactor == null) return;
             _inventoryText.text = $"{interactor.Inventory.BuildHerbsSummary(interactor.Config)}\n\n— 丹药 —\n{interactor.Inventory.BuildPillsSummary()}";
 
-            bool showToast = interactor.ToastRemaining > 0f && !string.IsNullOrEmpty(interactor.ToastMessage);
-            _toastPanel.SetActive(showToast);
-            if (showToast) _toastText.text = interactor.ToastMessage;
+            float dt = Time.deltaTime;
+            bool toastWant = interactor.ToastRemaining > 0f && !string.IsNullOrEmpty(interactor.ToastMessage);
+            float toastTgt = toastWant ? Mathf.Clamp01(interactor.ToastRemaining / 0.45f) : 0f;
+            if (toastWant) _toastText.text = interactor.ToastMessage;
+            _toastAlpha = Mathf.MoveTowards(_toastAlpha, toastTgt, dt * 10f);
+            _toastPanel.SetActive(_toastAlpha > 0.01f);
+            if (_toastCg != null) _toastCg.alpha = _toastAlpha;
+            if (_toastRt != null) _toastRt.anchoredPosition = new Vector2(0f, Mathf.Lerp(-24f, -32f, _toastAlpha));
 
-            bool showPrompt = !interactor.IsPanelOpen && interactor.FocusedTarget != null;
-            _promptPanel.SetActive(showPrompt);
-            if (showPrompt) _promptText.text = interactor.FocusedTarget.PromptText;
+            bool promptWant = !interactor.IsPanelOpen && interactor.FocusedTarget != null;
+            if (promptWant) _promptText.text = interactor.FocusedTarget.PromptText;
+            _promptAlpha = Mathf.MoveTowards(_promptAlpha, promptWant ? 1f : 0f, dt * 9f);
+            _promptPanel.SetActive(_promptAlpha > 0.01f);
+            if (_promptCg != null) _promptCg.alpha = _promptAlpha;
+            if (_promptRt != null) _promptRt.anchoredPosition = new Vector2(0f, Mathf.Lerp(62f, 74f, _promptAlpha));
+            if (_promptTopLine != null && promptWant)
+                _promptTopLine.color = new Color(1.0f, 0.84f, 0.42f, 0.60f + 0.35f * (0.5f + 0.5f * Mathf.Sin(Time.time * 4.2f)));
 
             bool showFurnace = furnace != null && furnace.IsOpen;
             _furnacePanel.SetActive(showFurnace);

@@ -84,7 +84,7 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -152,7 +152,7 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 inputData.positionWS = input.positionWS;
                 inputData.normalWS = normalize(input.normalWS);
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
-                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS + _MainLightPosition.xyz * 0.55, false);
+                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS + _MainLightPosition.xyz * 0.65, false);
                 inputData.bakedGI = SampleSHPixel(input.vertexSH, inputData.normalWS);
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 inputData.preExposureMultiplier = GetPreExposureMultiplier();
@@ -160,7 +160,8 @@ Shader "Xianxia/URP/BillboardPixelSpriteLit"
                 URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
                     inputData, surfaceData, false, true, false, false, true, false, true);
                 half ndv = saturate(dot(inputData.normalWS, inputData.viewDirectionWS));
-                color.rgb += _RimColor.rgb * (pow(1.0 - ndv, 2.4) * _RimStrength);
+                half3 rimLight = lerp(unity_FogColor.rgb, min(_MainLightColor.rgb, half3(1.1, 1.0, 0.95)), 0.65);
+                color.rgb += _RimColor.rgb * rimLight * (pow(1.0 - ndv, 2.4) * _RimStrength);
                 color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
                 outColor = half4(color.rgb, 1.0);
                 #ifdef _WRITE_RENDERING_LAYERS

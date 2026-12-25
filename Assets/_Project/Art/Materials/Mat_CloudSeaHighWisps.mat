@@ -28,10 +28,10 @@ Material:
     - _BaseFill: 0
     - _EdgeFade: 0.28
     - _NoiseScale: 0.023
-    - _Opacity: 0.34
+    - _Opacity: 0.38
     - _SilverLining: 0.55
-    - _SoftDepth: 6
-    - _WaveAmp: 1.1
+    - _SoftDepth: 7.5
+    - _WaveAmp: 1.2
     m_Colors:
     - _CloudColor: {r: 0.97999996, g: 0.97999996, b: 1, a: 1}
     - _DriftSpeed: {r: 0.016, g: -0.006, b: 0, a: 0}

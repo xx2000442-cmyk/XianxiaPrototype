@@ -18,7 +18,9 @@ namespace Xianxia.Runtime
         private Image _qiFill, _stmFill;
         private RectTransform _cursorRt;
         private Button _pillBtn, _breakBtn;
+        private Text _pillBtnLbl;
         private GameObject _medPanel, _codexPanel;
+        private float _dispQi, _dispStm = 1f;
 
         private void Start()
         {
@@ -32,14 +34,14 @@ namespace Xianxia.Runtime
 
         private void BuildStatusStrip(Transform root)
         {
-            var box = Box("CultStatusBox", root, new Vector2(0, 1), new Vector2(24, -72), new Vector2(460, 74), new Color(0.07f, 0.09f, 0.12f, 0.80f), true);
-            _realmTxt = Txt("Realm", box, "炼气一层", 18, TextAnchor.MiddleLeft, new Vector2(14, -8), new Vector2(110, 26), new Color(1f, 0.86f, 0.44f));
-            _buffTxt = Txt("Buffs", box, "", 14, TextAnchor.MiddleLeft, new Vector2(120, -8), new Vector2(215, 26), new Color(0.68f, 0.96f, 0.78f));
-            _pillBtn = Btn("PillBtn", box, new Vector2(342, -8), new Vector2(106, 26), new Color(0.24f, 0.46f, 0.34f), "[G] 服丹", out _);
+            var box = Box("CultStatusBox", root, new Vector2(0, 1), new Vector2(24, -64), new Vector2(520, 82), new Color(0.07f, 0.09f, 0.12f, 0.82f), true);
+            _realmTxt = Txt("Realm", box, "炼气一层", 18, TextAnchor.MiddleLeft, new Vector2(14, -10), new Vector2(140, 26), new Color(1f, 0.86f, 0.44f));
+            _buffTxt = Txt("Buffs", box, "", 14, TextAnchor.MiddleLeft, new Vector2(150, -10), new Vector2(240, 26), new Color(0.68f, 0.96f, 0.78f));
+            _pillBtn = Btn("PillBtn", box, new Vector2(396, -10), new Vector2(110, 26), new Color(0.24f, 0.46f, 0.34f), "[G] 无丹", out _pillBtnLbl);
             _pillBtn.onClick.AddListener(() => interactor?.ConsumeBestPill());
 
-            _qiFill = Bar(box, "Qi", new Vector2(14, -44), new Vector2(205, 18), new Color(0.95f, 0.78f, 0.30f), out _qiTxt);
-            _stmFill = Bar(box, "Stm", new Vector2(241, -44), new Vector2(205, 18), new Color(0.32f, 0.78f, 0.96f), out _stmTxt);
+            _qiFill = Bar(box, "Qi", new Vector2(14, -48), new Vector2(240, 20), new Color(0.95f, 0.78f, 0.30f), out _qiTxt);
+            _stmFill = Bar(box, "Stm", new Vector2(266, -48), new Vector2(240, 20), new Color(0.32f, 0.78f, 0.96f), out _stmTxt);
         }
 
         private void BuildMeditationPanel(Transform root)
@@ -75,12 +77,24 @@ namespace Xianxia.Runtime
         {
             if (interactor == null || _realmTxt == null) return;
             var c = interactor.Cultivation;
+            float dt = Time.deltaTime;
+            float pulse = 0.78f + 0.22f * Mathf.Sin(Time.time * 5.0f);
+            string buffs = c.BuildBuffSummary();
             _realmTxt.text = c.CanBreakthrough ? $"{c.RealmName} · 可破境" : c.RealmName;
-            _buffTxt.text = c.BuildBuffSummary();
-            _pillBtn.interactable = interactor.Inventory.GetTotalPills() > 0;
-            SetFill(_qiFill, c.QiRatio, c.CanBreakthrough ? new Color(1f, 0.88f, 0.30f) : new Color(0.45f, 0.88f, 0.62f));
+            _realmTxt.color = c.CanBreakthrough ? new Color(1f, 0.88f, 0.34f) * pulse : new Color(1f, 0.86f, 0.44f);
+            _buffTxt.text = (c.CanBreakthrough && string.IsNullOrEmpty(buffs)) ? "可破境 · 二楼蒲团[B]" : buffs;
+
+            int pillCount = interactor.Inventory.GetTotalPills();
+            _pillBtn.interactable = pillCount > 0;
+            _pillBtn.image.color = pillCount > 0 ? new Color(0.22f, 0.56f, 0.38f) : new Color(0.18f, 0.20f, 0.24f);
+            if (_pillBtnLbl != null) _pillBtnLbl.text = pillCount > 0 ? $"[G] 服丹 ({pillCount})" : "[G] 无丹";
+
+            _dispQi = Mathf.Lerp(_dispQi, c.QiRatio, 1f - Mathf.Exp(-10f * dt));
+            _dispStm = Mathf.Lerp(_dispStm, c.StaminaRatio, 1f - Mathf.Exp(-10f * dt));
+            Color qiCol = c.CanBreakthrough ? new Color(1f, 0.88f, 0.30f) * pulse : new Color(0.45f, 0.88f, 0.62f);
+            SetFill(_qiFill, _dispQi, qiCol);
             _qiTxt.text = $"灵气 {c.CurrentQi:0}/{c.MaxQi:0}";
-            SetFill(_stmFill, c.StaminaRatio, c.StaminaRatio < 0.25f ? new Color(0.95f, 0.35f, 0.26f) : new Color(0.32f, 0.78f, 0.96f));
+            SetFill(_stmFill, _dispStm, c.StaminaRatio < 0.25f ? new Color(0.95f, 0.35f, 0.26f) : new Color(0.32f, 0.78f, 0.96f));
             _stmTxt.text = $"灵力 {c.Stamina:0}/{c.MaxStamina:0}";
 
             bool medOpen = meditation != null && meditation.IsOpen;

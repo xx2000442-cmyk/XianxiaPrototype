@@ -44,6 +44,7 @@ namespace Xianxia.Runtime
         public float collisionRadius = 0.26f;
         public float collisionBuffer = 0.18f;
         public float flightBankMaxDegrees = 8.5f;
+        public ParticleSystem flightWindStreaks;
 
         [Header("URP Volume Blending")]
         public Volume outdoorVolume;
@@ -186,6 +187,13 @@ namespace Xianxia.Runtime
             else _smoothedFocusPos = Vector3.SmoothDamp(_smoothedFocusPos, desiredFocus, ref _focusVelocity, target.positionSmoothTime);
 
             bool isFlightBoost = _currentMode == SpatialCameraMode.Flight && playerController != null && playerController.IsFlightBoosting;
+            if (flightWindStreaks != null)
+            {
+                var wm = flightWindStreaks.emission;
+                wm.rateOverTime = (_currentMode == SpatialCameraMode.Flight && playerController != null)
+                    ? (isFlightBoost ? 52f : Mathf.Lerp(0f, 14f, playerController.FlightSpeedRatio))
+                    : 0f;
+            }
             float fovBoost = (!isIndoor && isSprinting) ? sprintFovBoost : (isFlightBoost ? flightBoostFovBoost : 0f);
             float desiredFov = target.fov + fovBoost;
             _currentFov = Mathf.SmoothDamp(_currentFov, desiredFov, ref _fovVelocity, target.fovSmoothTime);

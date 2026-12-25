@@ -73,6 +73,11 @@ namespace Xianxia.Editor
 
             var vis = player.GetComponentInChildren<PixelBillboardVisual>(true);
             if (vis != null && vis.swordTrail != null) vis.swordTrail.sharedMaterial = vfxAssets.addMat;
+            if (vis != null && vis.mountSwordRoot != null)
+                vis.swordSparkParticles = M1VfxBuilder.BuildSwordSparks(vis.mountSwordRoot, vfxAssets.addMat);
+            var camRig = Object.FindAnyObjectByType<XianxiaCameraRig>();
+            if (camRig != null)
+                camRig.flightWindStreaks = M1VfxBuilder.BuildFlightWindStreaks(camRig.transform, vfxAssets.addMat);
 
             var interactor = player.gameObject.GetComponent<PlayerInteractionController>();
             if (interactor == null) interactor = player.gameObject.AddComponent<PlayerInteractionController>();

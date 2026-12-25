@@ -87,35 +87,35 @@ namespace Xianxia.Editor
             var sheet = M0DistantVistaBuilder.EnsureCloudSheetMesh();
 
             var abyssMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaAbyss.mat", "Xianxia/URP/CloudSeaMist");
-            abyssMat.SetFloat("_Opacity", 0.90f);
-            abyssMat.SetFloat("_BaseFill", 0.72f);
+            abyssMat.SetFloat("_Opacity", 0.96f);
+            abyssMat.SetFloat("_BaseFill", 0.90f);
             abyssMat.SetFloat("_WaveAmp", 2.4f);
             abyssMat.SetVector("_DriftSpeed", new Vector4(-0.005f, 0.002f, 0f, 0f));
-            abyssMat.SetFloat("_SoftDepth", 11.0f);
+            abyssMat.SetFloat("_SoftDepth", 12.5f);
             abyssMat.SetFloat("_NoiseScale", 0.011f);
             EditorUtility.SetDirty(abyssMat);
 
             var midMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaMid.mat", "Xianxia/URP/CloudSeaMist");
-            midMat.SetFloat("_Opacity", 0.66f);
-            midMat.SetFloat("_BaseFill", 0.14f);
-            midMat.SetFloat("_WaveAmp", 1.8f);
+            midMat.SetFloat("_Opacity", 0.72f);
+            midMat.SetFloat("_BaseFill", 0.22f);
+            midMat.SetFloat("_WaveAmp", 2.0f);
             midMat.SetVector("_DriftSpeed", new Vector4(0.010f, 0.004f, 0f, 0f));
-            midMat.SetFloat("_SoftDepth", 8.5f);
+            midMat.SetFloat("_SoftDepth", 9.0f);
             midMat.SetFloat("_NoiseScale", 0.016f);
             EditorUtility.SetDirty(midMat);
 
             var wispMat = SaveOrLoadMat(MatDir + "/Mat_CloudSeaHighWisps.mat", "Xianxia/URP/CloudSeaMist");
-            wispMat.SetFloat("_Opacity", 0.34f);
+            wispMat.SetFloat("_Opacity", 0.38f);
             wispMat.SetFloat("_BaseFill", 0.0f);
-            wispMat.SetFloat("_WaveAmp", 1.1f);
+            wispMat.SetFloat("_WaveAmp", 1.2f);
             wispMat.SetVector("_DriftSpeed", new Vector4(0.016f, -0.006f, 0f, 0f));
-            wispMat.SetFloat("_SoftDepth", 6.0f);
+            wispMat.SetFloat("_SoftDepth", 7.5f);
             wispMat.SetFloat("_NoiseScale", 0.023f);
             EditorUtility.SetDirty(wispMat);
 
-            CreateCloudLayer("CloudSea_AbyssBase", parent, new Vector3(0f, -18.5f, -55f), new Vector3(620f, 620f, 1f), sheet, abyssMat);
-            CreateCloudLayer("CloudSea_MidBillow", parent, new Vector3(0f, -12.0f, -45f), new Vector3(520f, 520f, 1f), sheet, midMat);
-            CreateCloudLayer("CloudSea_HighWisps", parent, new Vector3(0f, -5.8f, -42f), new Vector3(420f, 420f, 1f), sheet, wispMat);
+            CreateCloudLayer("CloudSea_AbyssBase", parent, new Vector3(0f, -15.5f, -55f), new Vector3(620f, 620f, 1f), sheet, abyssMat);
+            CreateCloudLayer("CloudSea_MidBillow", parent, new Vector3(0f, -10.5f, -45f), new Vector3(520f, 520f, 1f), sheet, midMat);
+            CreateCloudLayer("CloudSea_HighWisps", parent, new Vector3(0f, -5.2f, -42f), new Vector3(420f, 420f, 1f), sheet, wispMat);
         }
 
         private static void CreateCloudLayer(string name, Transform parent, Vector3 pos, Vector3 scale, Mesh mesh, Material mat)

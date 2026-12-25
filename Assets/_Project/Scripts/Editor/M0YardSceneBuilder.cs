@@ -40,7 +40,7 @@ namespace Xianxia.Editor
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
             Transform furnaceAnchor = BuildInteriorProps(pavilion.root, mats);
             SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, furnaceAnchor);
-            var playerRefs = BuildCultivatorPlayer(mats.cultivator);
+            var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap);
 
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, furnaceAnchor, profiles);
             rigRefs.rig.playerController = playerRefs.controller;
@@ -117,61 +117,33 @@ namespace Xianxia.Editor
         private static MaterialSet CreateMaterials()
         {
             Shader cutShader = Shader.Find("Xianxia/URP/SharpBilinearCutawayLit");
-            Shader spriteShader = Shader.Find("Xianxia/URP/BillboardPixelSpriteLit");
             if (cutShader == null) throw new System.Exception("Missing shader Xianxia/URP/SharpBilinearCutawayLit");
-            if (spriteShader == null) throw new System.Exception("Missing shader Xianxia/URP/BillboardPixelSpriteLit");
-
-            Texture2D tStone = M0PixelTextures.SaveAndImport(TexDir + "/Tex_StoneTile_64.png", M0PixelTextures.CreateStoneTile(), false, false);
-            Texture2D tWood = M0PixelTextures.SaveAndImport(TexDir + "/Tex_WoodFloor_64.png", M0PixelTextures.CreateWoodFloor(), false, false);
-            Texture2D tWall = M0PixelTextures.SaveAndImport(TexDir + "/Tex_WallPlaster_64.png", M0PixelTextures.CreatePlasterWall(), false, false);
-            Texture2D tCap = M0PixelTextures.SaveAndImport(TexDir + "/Tex_WallCap_32.png", M0PixelTextures.CreateWallCap(), false, false);
-            Texture2D tRoof = M0PixelTextures.SaveAndImport(TexDir + "/Tex_RoofTile_64.png", M0PixelTextures.CreateRoofTile(), false, false);
-            Texture2D tBamboo = M0PixelTextures.SaveAndImport(TexDir + "/Tex_BambooLeaf_64.png", M0PixelTextures.CreateBambooLeaf(), false, true);
-            Texture2D tPlayer = M0PixelTextures.SaveAndImport(TexDir + "/Tex_Cultivator_32x48.png", M0SpriteGenerator.CreateCultivatorSprite(), true, true);
-            Texture2D tCrate = M0PixelTextures.SaveAndImport(TexDir + "/Tex_Crate_32.png", M0PixelTextures.CreateCrateTexture(), false, false);
-            Texture2D tCabinet = M0PixelTextures.SaveAndImport(TexDir + "/Tex_HerbCabinet_64.png", M0PixelTextures.CreateHerbCabinetTexture(), false, false);
-            Texture2D tBronze = M0PixelTextures.SaveAndImport(TexDir + "/Tex_Bronze_32.png", M0PixelTextures.CreateBronzeFurnaceTexture(), false, false);
 
             MaterialSet m;
-            // Exterior materials dim to 94% dark void when player is indoors (Scheme C).
-            m.stone = MakeMat("Mat_StoneTile", cutShader, tStone, Color.white, 0.16f, 0f, false, false, 1.0f, new Vector2(12, 12));
-            m.roof = MakeMat("Mat_RoofTile", cutShader, tRoof, Color.white, 0.25f, 0f, false, false, 1.0f, new Vector2(6, 3));
-            m.cliff = MakeMat("Mat_CliffRock", cutShader, tStone, new Color(0.55f, 0.58f, 0.62f), 0.10f, 0f, false, false, 1.0f, new Vector2(6, 4));
-            m.mountain = MakeMat("Mat_MountainHLOD", cutShader, null, new Color(0.32f, 0.39f, 0.46f), 0.05f, 0f, false, false, 1.0f, Vector2.one);
-            m.bamboo = MakeMat("Mat_BambooLeaf", cutShader, tBamboo, Color.white, 0.18f, 0f, true, true, 1.0f, Vector2.one);
-            m.bamboo.SetFloat("_Cull", 0f);
-            m.bambooPole = MakeMat("Mat_BambooPole", cutShader, null, new Color(0.28f, 0.46f, 0.24f), 0.30f, 0f, true, false, 1.0f, Vector2.one);
+            // M0 clean architectural whitebox palette (zero procedural noise textures).
+            // Exterior surfaces receive gentle focal dimming (~56%) indoors while staying readable.
+            m.stone = MakeMat("Mat_StoneTile", cutShader, null, new Color(0.72f, 0.70f, 0.66f), 0.12f, 0f, false, false, 1.0f, Vector2.one);
+            m.roof = MakeMat("Mat_RoofTile", cutShader, null, new Color(0.25f, 0.30f, 0.35f), 0.18f, 0f, false, false, 1.0f, Vector2.one);
+            m.cliff = MakeMat("Mat_CliffRock", cutShader, null, new Color(0.43f, 0.45f, 0.49f), 0.08f, 0f, false, false, 1.0f, Vector2.one);
+            m.mountain = MakeMat("Mat_MountainHLOD", cutShader, null, new Color(0.35f, 0.40f, 0.46f), 0.05f, 0f, false, false, 1.0f, Vector2.one);
+            m.bamboo = MakeMat("Mat_BambooLeaf", cutShader, null, new Color(0.37f, 0.51f, 0.36f), 0.14f, 0f, true, false, 1.0f, Vector2.one);
+            m.bambooPole = MakeMat("Mat_BambooPole", cutShader, null, new Color(0.30f, 0.43f, 0.29f), 0.20f, 0f, true, false, 1.0f, Vector2.one);
 
-            // Interior materials stay crisp HD 3D with dense 32-PPU pixel textures and zero blackout.
-            m.wood = MakeMat("Mat_WoodFloor", cutShader, tWood, Color.white, 0.72f, 0f, false, false, 0f, new Vector2(4, 3.5f));
-            m.wood.SetFloat("_PixelSpecularSteps", 3f);
-            m.wood.SetFloat("_PixelSpecularStrength", 0.85f);
-            m.wood.SetFloat("_PixelSpecularPower", 26f);
-            EditorUtility.SetDirty(m.wood);
-
-            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, tWall, Color.white, 0.12f, 0f, false, false, 0f, Vector2.one);
-            m.wallCap = MakeMat("Mat_WallCap", cutShader, tCap, Color.white, 0.18f, 0f, false, false, 0f, new Vector2(3, 1));
-            m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, tBronze, Color.white, 0.50f, 0.75f, false, false, 0f, Vector2.one);
-            m.bronze.SetFloat("_PixelSpecularSteps", 3f);
-            m.bronze.SetFloat("_PixelSpecularStrength", 0.55f);
-            m.bronze.SetFloat("_PixelSpecularPower", 22f);
-            EditorUtility.SetDirty(m.bronze);
-
-            m.herbCabinet = MakeMat("Mat_HerbCabinet", cutShader, tCabinet, Color.white, 0.22f, 0f, false, false, 0f, Vector2.one);
-            m.crate = MakeMat("Mat_Crate", cutShader, tCrate, Color.white, 0.18f, 0f, false, false, 0f, Vector2.one);
+            // Interior whitebox stays razor-crisp and un-dimmed.
+            m.wood = MakeMat("Mat_WoodFloor", cutShader, null, new Color(0.59f, 0.45f, 0.34f), 0.58f, 0f, false, false, 0f, Vector2.one);
+            m.wallPlaster = MakeMat("Mat_WallPlaster", cutShader, null, new Color(0.90f, 0.88f, 0.83f), 0.10f, 0f, false, false, 0f, Vector2.one);
+            m.wallCap = MakeMat("Mat_WallCap", cutShader, null, new Color(0.17f, 0.18f, 0.20f), 0.15f, 0f, false, false, 0f, Vector2.one);
+            m.bronze = MakeMat("Mat_FurnaceBronze", cutShader, null, new Color(0.43f, 0.34f, 0.24f), 0.45f, 0.65f, false, false, 0f, Vector2.one);
+            m.herbCabinet = MakeMat("Mat_HerbCabinet", cutShader, null, new Color(0.45f, 0.33f, 0.24f), 0.18f, 0f, false, false, 0f, Vector2.one);
+            m.crate = MakeMat("Mat_Crate", cutShader, null, new Color(0.65f, 0.52f, 0.38f), 0.16f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore = MakeMat("Mat_FurnaceFire", cutShader, null, new Color(1f, 0.55f, 0.18f), 0.2f, 0f, false, false, 0f, Vector2.one);
-            m.emissiveCore.SetColor("_EmissionColor", new Color(2.4f, 0.95f, 0.25f, 1f));
-
-            m.cultivator = SaveOrLoadMat(MatDir + "/Mat_CultivatorSprite.mat", spriteShader);
-            m.cultivator.SetTexture("_BaseMap", tPlayer);
-            m.cultivator.SetFloat("_TiltDegrees", 10f);
-            m.cultivator.SetFloat("_UpwardNormalBias", 0.72f);
-            EditorUtility.SetDirty(m.cultivator);
+            m.emissiveCore.SetColor("_EmissionColor", new Color(2.2f, 0.85f, 0.22f, 1f));
+            m.cultivator = MakeMat("Mat_CultivatorWhitebox", cutShader, null, new Color(0.86f, 0.89f, 0.87f), 0.18f, 0f, false, false, 0f, Vector2.one);
 
             Shader beamShader = Shader.Find("Xianxia/URP/VolumetricLightBeam");
             if (beamShader == null) throw new System.Exception("Missing shader Xianxia/URP/VolumetricLightBeam");
             m.lightBeam = SaveOrLoadMat(MatDir + "/Mat_VolumetricLightBeam.mat", beamShader);
-            m.lightBeam.SetColor("_Color", new Color(1.0f, 0.90f, 0.68f, 0.14f));
+            m.lightBeam.SetColor("_Color", new Color(1.0f, 0.90f, 0.68f, 0.12f));
             m.lightBeam.SetFloat("_Softness", 0.35f);
             EditorUtility.SetDirty(m.lightBeam);
             return m;
@@ -188,6 +160,8 @@ namespace Xianxia.Editor
             mat.SetFloat("_Metallic", metal);
             mat.SetFloat("_UseSharpBilinear", tex != null ? 1f : 0f);
             mat.SetFloat("_UseDitherCutaway", dither ? 1f : 0f);
+            mat.SetFloat("_PixelSpecularSteps", 0f);
+            mat.SetFloat("_PixelSpecularStrength", 0f);
             mat.SetFloat("_ExteriorDimStrength", extDim);
             mat.SetFloat("_AlphaClip", alphaClip ? 1f : 0f);
             if (alphaClip) mat.EnableKeyword("_ALPHATEST_ON");
@@ -242,21 +216,24 @@ namespace Xianxia.Editor
             set.indoor = CreateOrUpdateProfile(VolDir + "/Vol_Indoor.asset", profile =>
             {
                 var tm = AddOrGet<Tonemapping>(profile);
-                tm.mode.overrideState = true; tm.mode.value = TonemappingMode.Neutral;
+                tm.mode.overrideState = true; tm.mode.value = TonemappingMode.ACES;
                 var ca = AddOrGet<ColorAdjustments>(profile);
-                ca.postExposure.overrideState = true; ca.postExposure.value = -0.04f;
-                ca.contrast.overrideState = true; ca.contrast.value = 18f;
-                ca.saturation.overrideState = true; ca.saturation.value = 14f;
+                ca.postExposure.overrideState = true; ca.postExposure.value = 0.02f;
+                ca.contrast.overrideState = true; ca.contrast.value = 10f;
+                ca.saturation.overrideState = true; ca.saturation.value = 6f;
                 var st = AddOrGet<SplitToning>(profile);
-                st.shadows.overrideState = true; st.shadows.value = new Color(0.36f, 0.42f, 0.52f);
-                st.highlights.overrideState = true; st.highlights.value = new Color(1.0f, 0.88f, 0.68f);
+                st.shadows.overrideState = true; st.shadows.value = new Color(0.40f, 0.46f, 0.56f);
+                st.highlights.overrideState = true; st.highlights.value = new Color(1.0f, 0.90f, 0.74f);
                 var bl = AddOrGet<Bloom>(profile);
-                bl.threshold.overrideState = true; bl.threshold.value = 0.95f;
-                bl.intensity.overrideState = true; bl.intensity.value = 0.52f;
+                bl.threshold.overrideState = true; bl.threshold.value = 1.05f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.42f;
                 var dof = AddOrGet<DepthOfField>(profile);
-                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Off;
+                dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Gaussian;
+                dof.gaussianStart.overrideState = true; dof.gaussianStart.value = 18f;
+                dof.gaussianEnd.overrideState = true; dof.gaussianEnd.value = 36f;
+                dof.gaussianMaxRadius.overrideState = true; dof.gaussianMaxRadius.value = 0.9f;
                 var vig = AddOrGet<Vignette>(profile);
-                vig.intensity.overrideState = true; vig.intensity.value = 0.36f;
+                vig.intensity.overrideState = true; vig.intensity.value = 0.24f;
                 var chr = AddOrGet<ChromaticAberration>(profile);
                 chr.intensity.overrideState = true; chr.intensity.value = 0.01f;
             });
@@ -355,14 +332,14 @@ namespace Xianxia.Editor
 
                 for (int q = 0; q < 2; q++)
                 {
-                    GameObject card = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    card.name = $"BambooLeaf_{i}_{q}";
-                    card.transform.SetParent(grp, false);
-                    card.transform.position = spots[i] + new Vector3(0f, 4.4f, 0f);
-                    card.transform.localScale = new Vector3(2.8f, 2.2f, 1f);
-                    card.transform.rotation = Quaternion.Euler(0f, q * 90f + i * 25f, 0f);
-                    Object.DestroyImmediate(card.GetComponent<Collider>());
-                    card.GetComponent<Renderer>().sharedMaterial = leafMat;
+                    GameObject crown = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    crown.name = $"BambooCrown_{i}_{q}";
+                    crown.transform.SetParent(grp, false);
+                    crown.transform.position = spots[i] + new Vector3(q == 0 ? 0f : 0.45f, 4.15f + q * 0.55f, 0f);
+                    crown.transform.localScale = q == 0 ? new Vector3(2.2f, 0.55f, 1.8f) : new Vector3(1.5f, 0.42f, 1.3f);
+                    crown.transform.rotation = Quaternion.Euler(q * 6f, i * 28f + q * 35f, q == 0 ? 4f : -5f);
+                    Object.DestroyImmediate(crown.GetComponent<Collider>());
+                    crown.GetComponent<Renderer>().sharedMaterial = leafMat;
                 }
             }
         }
@@ -520,7 +497,8 @@ namespace Xianxia.Editor
             return ctrl;
         }
 
-        private static (Transform root, CultivatorController controller, PixelBillboardVisual visual) BuildCultivatorPlayer(Material spriteMat)
+        private static (Transform root, CultivatorController controller, PixelBillboardVisual visual) BuildCultivatorPlayer(
+            Material robeMat, Material skinMat, Material hairMat)
         {
             GameObject player = new GameObject("Cultivator_Player");
             player.transform.position = new Vector3(0f, 0.05f, -5.8f);
@@ -530,30 +508,32 @@ namespace Xianxia.Editor
             cc.center = new Vector3(0f, 0.8f, 0f);
             CultivatorController ctrl = player.AddComponent<CultivatorController>();
 
-            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            visual.name = "SpriteQuad_32x48";
-            visual.transform.SetParent(player.transform, false);
-            visual.transform.localPosition = new Vector3(0f, 0.85f, 0f);
-            visual.transform.localScale = new Vector3(1.05f, 1.58f, 1f);
-            Object.DestroyImmediate(visual.GetComponent<Collider>());
-            Renderer spriteRen = visual.GetComponent<Renderer>();
-            spriteRen.sharedMaterial = spriteMat;
-            spriteRen.shadowCastingMode = ShadowCastingMode.Off;
-            spriteRen.receiveShadows = true;
+            GameObject pawn = new GameObject("WhiteboxPawn");
+            pawn.transform.SetParent(player.transform, false);
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Body"; body.transform.SetParent(pawn.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+            body.transform.localScale = new Vector3(0.56f, 0.65f, 0.50f);
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+            Renderer bodyRen = body.GetComponent<Renderer>(); bodyRen.sharedMaterial = robeMat;
 
-            GameObject proxy = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            proxy.name = "ShadowProxy_ShadowsOnly";
-            proxy.transform.SetParent(player.transform, false);
-            proxy.transform.localPosition = new Vector3(0f, 0.8f, 0f);
-            proxy.transform.localScale = new Vector3(0.56f, 0.78f, 0.56f);
-            Object.DestroyImmediate(proxy.GetComponent<Collider>());
-            Renderer proxyRen = proxy.GetComponent<Renderer>();
-            proxyRen.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "Head"; head.transform.SetParent(pawn.transform, false);
+            head.transform.localPosition = new Vector3(0f, 1.44f, 0f);
+            head.transform.localScale = Vector3.one * 0.38f;
+            Object.DestroyImmediate(head.GetComponent<Collider>());
+            Renderer headRen = head.GetComponent<Renderer>(); headRen.sharedMaterial = skinMat;
 
-            PixelBillboardVisual vis = visual.AddComponent<PixelBillboardVisual>();
+            GameObject knot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            knot.name = "Topknot"; knot.transform.SetParent(pawn.transform, false);
+            knot.transform.localPosition = new Vector3(0f, 1.66f, 0f);
+            knot.transform.localScale = Vector3.one * 0.16f;
+            Object.DestroyImmediate(knot.GetComponent<Collider>());
+            Renderer knotRen = knot.GetComponent<Renderer>(); knotRen.sharedMaterial = hairMat;
+
+            PixelBillboardVisual vis = pawn.AddComponent<PixelBillboardVisual>();
             vis.controller = ctrl;
-            vis.spriteRenderer = spriteRen;
-            vis.shadowProxyRenderer = proxyRen;
+            vis.whiteboxBodyRenderers = new[] { bodyRen, headRen, knotRen };
             return (player.transform, ctrl, vis);
         }
 

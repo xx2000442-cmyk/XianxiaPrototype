@@ -73,10 +73,11 @@ $$d = \frac{H}{2 \cdot \tan(\text{FOV}/2)}$$
 
 - **前提强制项**：`UniversalRenderPipelineAsset.supportsHDR = true`，主相机 `UniversalAdditionalCameraData.renderPostProcessing = true`。
 - **色调与色散**：室外采用 **`ACES`** 压出《动物迷城》天台/庭院电影感高光与暗部；室内采用 **`Neutral` + `SplitToning`（暗部冷灰、亮部暖琥珀）** 保留高密度像素材质层次。`ChromaticAberration` 常态压低至 **`0.00~0.02`**。
-- **三态独立 VolumeProfile 与室内外视觉区隔（方案 C：高清 3D 像素箱庭）**：
-  - *室外（Outdoor）*：3D 现代光影 + 动态 **`Bokeh` 移轴景深**（实时对焦主角距离，`FocalLength 66 / Aperture 3.4`）+ 庭院斜射伪体积光束 + `SSAO Intensity 0.72`。
+- **三态独立 VolumeProfile 与室内外视觉区隔（M0 白盒阶段 → 正式资产阶段）**：
+  - *M0 白盒纪律*：在玩法与光影验证期统一使用柔和素雅的建筑白盒材质（无程序噪点贴图），待核心手感与光影通过后再替换为正式 32-PPU 精致像素资产。
+  - *室外（Outdoor）*：3D 现代光影 + 动态 **`Bokeh` 移轴景深**（实时对焦主角距离）+ 庭院斜射伪体积光束 + `SSAO Intensity 0.72`。
   - *飞行（Flight）*：关闭 DoF，拉远大气雾与云海距离。
-  - *室内（Indoor）*：**保持高清 3D 渲染（不加全屏马赛克糊化）**，靠高密度 32-PPU 暗描边像素贴图、木地板/青铜**阶梯状像素高光（Stepped Pixel Specular）**、粗墨边/暖金剖切墙顶封边与 **94% 墙外压黑虚空** 还原《动物迷城》室内聚焦感，同时完整保留 **360° 自由旋转**。
+  - *室内（Indoor）*：**墙外保留真实院落、竹林、天空盒与远山**，通过 `_IndoorExteriorDim`（轻度压暗至 `~56%`）+ 室内后置 `Gaussian DoF`（仅轻度虚化室外背景，室内完全清晰）突出室内焦点，同时完整保留 **360° 自由旋转**。
 - **描边规范**：常态使用贴图手绘深色内描边；仅对可交互目标（丹炉 / 灵草 / 建造选中件）通过 URP 17.7 Render Graph `ScriptableRendererFeature` 绘制外轮廓高亮。
 
 ### 3.4 植物生态与拨草交互

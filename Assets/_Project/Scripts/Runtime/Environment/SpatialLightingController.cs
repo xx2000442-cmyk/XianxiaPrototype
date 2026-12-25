@@ -17,26 +17,26 @@ namespace Xianxia.Runtime
         public FurnaceLightFlicker furnaceFlicker;
 
         [Header("Outdoor Golden Dusk")]
-        public Color outdoorSky = new Color(0.42f, 0.44f, 0.56f);
-        public Color outdoorEquator = new Color(0.48f, 0.40f, 0.34f);
-        public Color outdoorGround = new Color(0.22f, 0.17f, 0.14f);
-        public Color outdoorFogColor = new Color(0.57f, 0.51f, 0.46f);
-        public float outdoorFogDensity = 0.011f;
-        public float outdoorSunIntensity = 1.55f;
+        public Color outdoorSky = new Color(0.44f, 0.48f, 0.60f);
+        public Color outdoorEquator = new Color(0.50f, 0.44f, 0.38f);
+        public Color outdoorGround = new Color(0.26f, 0.22f, 0.19f);
+        public Color outdoorFogColor = new Color(0.62f, 0.58f, 0.54f);
+        public float outdoorFogDensity = 0.009f;
+        public float outdoorSunIntensity = 1.50f;
 
-        [Header("Indoor Dark Diorama")]
-        public Color indoorSky = new Color(0.055f, 0.068f, 0.105f);
-        public Color indoorEquator = new Color(0.042f, 0.044f, 0.058f);
-        public Color indoorGround = new Color(0.030f, 0.022f, 0.020f);
-        public Color indoorFogColor = new Color(0.012f, 0.013f, 0.018f);
-        public float indoorFogDensity = 0.002f;
-        public float indoorSunIntensity = 0.42f;
+        [Header("Indoor Scenery-Preserving Focus")]
+        public Color indoorSky = new Color(0.24f, 0.28f, 0.38f);
+        public Color indoorEquator = new Color(0.22f, 0.21f, 0.24f);
+        public Color indoorGround = new Color(0.13f, 0.11f, 0.10f);
+        public Color indoorFogColor = new Color(0.38f, 0.37f, 0.40f);
+        public float indoorFogDensity = 0.009f;
+        public float indoorSunIntensity = 0.95f;
 
         [Header("Local Light Intensities (Outdoor / Indoor)")]
-        public Vector2 windowSpotRange = new Vector2(1.0f, 18.0f);
-        public Vector2 cornerLanternRange = new Vector2(0.8f, 2.6f);
-        public Vector2 doorwayLanternRange = new Vector2(4.8f, 0.25f);
-        public Vector2 furnaceIntensityRange = new Vector2(3.2f, 6.8f);
+        public Vector2 windowSpotRange = new Vector2(1.5f, 12.5f);
+        public Vector2 cornerLanternRange = new Vector2(0.6f, 2.2f);
+        public Vector2 doorwayLanternRange = new Vector2(4.2f, 1.8f);
+        public Vector2 furnaceIntensityRange = new Vector2(2.8f, 5.6f);
 
         private void OnEnable()
         {

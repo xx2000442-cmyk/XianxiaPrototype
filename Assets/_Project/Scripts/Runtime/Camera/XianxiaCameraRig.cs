@@ -70,6 +70,7 @@ namespace Xianxia.Runtime
         private bool _firstPersonRequested, _initialized;
         private Color _outdoorFogColor;
         private DepthOfField _outdoorDof;
+        private DepthOfField _indoorDof;
 
         public SpatialCameraMode CurrentMode => _currentMode;
         public bool IsFirstPersonRequested => _firstPersonRequested;
@@ -97,6 +98,8 @@ namespace Xianxia.Runtime
         {
             if (outdoorVolume != null && outdoorVolume.profile != null)
                 outdoorVolume.profile.TryGet(out _outdoorDof);
+            if (indoorVolume != null && indoorVolume.profile != null)
+                indoorVolume.profile.TryGet(out _indoorDof);
         }
 
         private void OnDisable()
@@ -291,6 +294,11 @@ namespace Xianxia.Runtime
                 _outdoorDof.active = (_firstPersonBlend < 0.35f) && (_currentMode == SpatialCameraMode.Outdoor);
                 _outdoorDof.focusDistance.value = Mathf.Max(1.5f, cameraDistance);
             }
+            if (_indoorDof != null)
+            {
+                _indoorDof.gaussianStart.value = Mathf.Max(4f, cameraDistance + 5.5f);
+                _indoorDof.gaussianEnd.value = Mathf.Max(12f, cameraDistance + 22.0f);
+            }
 
             _indoorDimWeight = Mathf.MoveTowards(_indoorDimWeight, isIndoor ? 1f : 0f, step);
             Shader.SetGlobalFloat(IndoorExteriorDimId, _indoorDimWeight);
@@ -303,15 +311,8 @@ namespace Xianxia.Runtime
                 RenderSettings.fogColor = Color.Lerp(_outdoorFogColor, indoorVoidColor, _indoorDimWeight);
             }
 
-            if (_indoorDimWeight > 0.72f)
-            {
-                _camera.clearFlags = CameraClearFlags.SolidColor;
-                _camera.backgroundColor = indoorVoidColor;
-            }
-            else
-            {
-                _camera.clearFlags = CameraClearFlags.Skybox;
-            }
+            // Always keep skybox visible so real courtyard, bamboo and distant mountains frame the indoor room.
+            _camera.clearFlags = CameraClearFlags.Skybox;
         }
 
         private void ApplyInstantPreset(CameraModeSettings preset)

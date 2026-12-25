@@ -13,6 +13,7 @@ namespace Xianxia.Runtime
         public XianxiaCameraRig cameraRig;
         public Renderer spriteRenderer;
         public Renderer shadowProxyRenderer;
+        public Renderer[] whiteboxBodyRenderers = new Renderer[0];
         public float breathAmplitude = 0.035f;
         public float breathSpeed = 2.6f;
 
@@ -48,10 +49,19 @@ namespace Xianxia.Runtime
                 _mainCam = Camera.main;
             }
 
+            bool hideInFirstPerson = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
             if (spriteRenderer != null)
             {
-                bool hideInFirstPerson = cameraRig != null && cameraRig.IsFirstPersonVisualActive;
                 spriteRenderer.enabled = !hideInFirstPerson;
+            }
+            if (whiteboxBodyRenderers != null && whiteboxBodyRenderers.Length > 0)
+            {
+                ShadowCastingMode mode = hideInFirstPerson ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+                for (int i = 0; i < whiteboxBodyRenderers.Length; i++)
+                {
+                    if (whiteboxBodyRenderers[i] != null && whiteboxBodyRenderers[i].shadowCastingMode != mode)
+                        whiteboxBodyRenderers[i].shadowCastingMode = mode;
+                }
             }
 
             float freq = (controller != null && controller.IsMoving) ? breathSpeed * 2.5f : breathSpeed;

@@ -24,6 +24,13 @@ Shader "Xianxia/URP/PixelFoliageLit"
         _GroundBlendColor("Ground Root Tint", Color) = (0.36, 0.38, 0.34, 1.0)
         _GroundBlendHeight("Ground Blend UV Height", Range(0.0, 0.6)) = 0.22
         [HDR] _EmissionColor("Spirit Herb Emission", Color) = (0,0,0,1)
+
+        [Header(Ink Wash Sphere Normals)]
+        _SkipVfaceFlip("Skip VFACE Flip (Sphere/Up Normals)", Float) = 1.0
+        _SwayFromVertexColor("Use VertexColor.r for Sway (Trees)", Float) = 0.0
+        _InkShadowTint("Ink Shadow Tint", Color) = (0.26, 0.34, 0.40, 1.0)
+        _InkWashStrength("Ink Wash Shading Strength", Range(0.0, 1.0)) = 0.42
+        _GrassWaveTint("Wind Wave Sun Shimmer", Range(0.0, 0.5)) = 0.14
     }
 
     SubShader
@@ -59,6 +66,11 @@ Shader "Xianxia/URP/PixelFoliageLit"
             half4 _GroundBlendColor;
             half _GroundBlendHeight;
             half4 _EmissionColor;
+            half _SkipVfaceFlip;
+            half _SwayFromVertexColor;
+            half4 _InkShadowTint;
+            half _InkWashStrength;
+            half _GrassWaveTint;
         CBUFFER_END
 
         // Global uniforms outside UnityPerMaterial to preserve SRP Batcher + GPU Instancing compatibility.
@@ -69,6 +81,11 @@ Shader "Xianxia/URP/PixelFoliageLit"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+
+        float ComputeSwayMask(float uvY, float vcolR)
+        {
+            return _SwayFromVertexColor > 0.5 ? saturate(vcolR) : saturate(uvY * uvY);
+        }
 
         float2 ComputeSharpBilinearUV(float2 uv, float4 texelSize)
         {
@@ -137,6 +154,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
+                float4 color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -148,6 +166,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 float2 uv         : TEXCOORD2;
                 float  swayMask   : TEXCOORD3;
                 half3  vertexSH   : TEXCOORD4;
+                half   waveGust   : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -157,8 +176,10 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
 
-                float swayMask = saturate(input.uv.y * input.uv.y);
+                float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
+                float2 wDir = normalize(_WindDirection.xz + float2(1e-4, 0.0));
+                float wPhase = dot((posWS + _WorldOriginOffset.xyz).xz, wDir) * _WindWaveScale + _Time.y * _WindSpeed;
                 posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
 
                 o.positionWS = posWS;
@@ -166,6 +187,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 o.swayMask = input.uv.y;
+                o.waveGust = saturate(sin(wPhase) * 0.5 + 0.5) * swayMask;
                 o.vertexSH = SampleSHVertex(o.normalWS);
                 return o;
             }
@@ -193,7 +215,8 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 half extMask = saturate(_IndoorExteriorDim) * _ExteriorDimStrength;
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
-                inputData.normalWS = normalize(input.normalWS) * (facing >= 0.0 ? 1.0 : -1.0);
+                half signFace = _SkipVfaceFlip > 0.5 ? 1.0 : (facing >= 0.0 ? 1.0 : -1.0);
+                inputData.normalWS = normalize(input.normalWS) * signFace;
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS, false);
                 inputData.shadowMask = half4(1, 1, 1, 1);
@@ -213,10 +236,19 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
                     inputData, surfaceData, false, true, false, false, true, false, true);
 
+                Light mainLight = GetMainLight(inputData.shadowCoord, true, false);
+                if (_InkWashStrength > 0.001)
+                {
+                    half inkLit = saturate(dot(inputData.normalWS, mainLight.direction) * 0.5 + 0.5) * lerp(0.45, 1.0, mainLight.shadowAttenuation);
+                    half3 shadowCol = _InkShadowTint.rgb * albedo * 1.35;
+                    color.rgb = lerp(color.rgb, lerp(shadowCol, color.rgb, smoothstep(0.18, 0.72, inkLit)), _InkWashStrength);
+                }
+                if (_GrassWaveTint > 0.001)
+                    color.rgb += mainLight.color * albedo * (input.waveGust * _GrassWaveTint * mainLight.shadowAttenuation);
+
                 // Fake Subsurface Scattering (backlight glow through sunlit bamboo & spirit herbs)
                 if (_TranslucencyStrength > 0.001)
                 {
-                    Light mainLight = GetMainLight(inputData.shadowCoord, true, false);
                     half backDot = pow(saturate(dot(inputData.viewDirectionWS, -mainLight.direction)), 3.0);
                     half sss = backDot * _TranslucencyStrength * saturate(input.swayMask + 0.25) * mainLight.shadowAttenuation;
                     color.rgb += mainLight.color * _TranslucencyColor.rgb * albedo * sss;
@@ -250,7 +282,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
 
             float3 _LightDirection;
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
             Varyings ShadowVert(Attributes input)
@@ -258,7 +290,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
-                float swayMask = saturate(input.uv.y * input.uv.y);
+                float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
                 float3 nrmWS = TransformObjectToWorldNormal(input.normalOS);
@@ -295,7 +327,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
             #pragma fragment DepthFrag
             #pragma multi_compile_instancing
 
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
             Varyings DepthVert(Attributes input)
@@ -303,7 +335,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
-                float swayMask = saturate(input.uv.y * input.uv.y);
+                float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
                 o.positionCS = TransformWorldToHClip(posWS);
@@ -336,7 +368,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
             #pragma multi_compile _ _WRITE_SMOOTHNESS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float2 uv : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
             Varyings DNVert(Attributes input)
@@ -344,7 +376,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
-                float swayMask = saturate(input.uv.y * input.uv.y);
+                float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
                 float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 posWS += ComputeFoliageDisplacementWS(posWS, swayMask, _Time.y);
                 o.positionCS = TransformWorldToHClip(posWS);
@@ -368,7 +400,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 #if defined(_WRITE_SMOOTHNESS)
                     smoothnessOut = _Smoothness;
                 #endif
-                half3 nrm = normalize(input.normalWS) * (facing >= 0.0 ? 1.0 : -1.0);
+                half3 nrm = normalize(input.normalWS) * (_SkipVfaceFlip > 0.5 ? 1.0 : (facing >= 0.0 ? 1.0 : -1.0));
                 outNormalWS = half4(PackNormalWSToTexture(nrm), smoothnessOut);
                 #ifdef _WRITE_RENDERING_LAYERS
                     outRenderingLayers = EncodeMeshRenderingLayer();
@@ -396,6 +428,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
             {
                 float4 positionOS  : POSITION;
                 float2 uv          : TEXCOORD0;
+                float4 color       : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -413,7 +446,7 @@ Shader "Xianxia/URP/PixelFoliageLit"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
-                float swayMask = saturate(input.uv.y * input.uv.y);
+                float swayMask = ComputeSwayMask(input.uv.y, input.color.r);
                 float3 currWS = TransformObjectToWorld(input.positionOS.xyz);
                 currWS += ComputeFoliageDisplacementWS(currWS, swayMask, _Time.y);
                 float3 prevWS = mul(UNITY_PREV_MATRIX_M, input.positionOS).xyz;

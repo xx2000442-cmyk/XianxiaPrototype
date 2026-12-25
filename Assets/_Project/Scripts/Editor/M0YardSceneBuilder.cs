@@ -35,7 +35,7 @@ namespace Xianxia.Editor
 
             Transform envRoot = new GameObject("Environment").transform;
             Terrain terrain = BuildCliffAndDistantMountains(envRoot, mats.stone);
-            BuildBambooClusters(envRoot, mats.bamboo, mats.bambooPole, mats.wallCap, terrain);
+            M3InkFoliageBuilder.BuildAll(envRoot, terrain, mats.wallCap);
             Light[] scenicLights = M0LandmarkPropsBuilder.BuildAll(
                 envRoot, terrain, mats.stone, mats.wood, mats.wallCap,
                 mats.wallPlaster, mats.roof, mats.emissiveCore, mats.bambooPole);

@@ -32,12 +32,14 @@ namespace Xianxia.Editor
             data.baseMapResolution = 512;
             data.size = new Vector3(TerrainSize, TerrainHeight, TerrainSize);
 
+            Texture2D meadowTex = LoadInkTile("ink_ground_meadow.png") ?? EnsureWhiteboxSwatch("Tex_WhiteboxGrass.png", new Color(0.48f, 0.62f, 0.44f, 1f));
+            Texture2D pathTex = LoadInkTile("ink_ground_path.png") ?? EnsureWhiteboxSwatch("Tex_WhiteboxPath.png", new Color(0.76f, 0.74f, 0.69f, 1f));
             var layers = new[]
             {
-                EnsureTerrainLayer("TL_MountainGrass", EnsureWhiteboxSwatch("Tex_WhiteboxGrass.png", new Color(0.48f, 0.62f, 0.44f, 1f)), 0.14f, 0.00f, 12f),
-                EnsureTerrainLayer("TL_StonePath", EnsureWhiteboxSwatch("Tex_WhiteboxPath.png", new Color(0.76f, 0.74f, 0.69f, 1f)), 0.24f, 0.00f, 8f),
-                EnsureTerrainLayer("TL_CliffRock", EnsureWhiteboxSwatch("Tex_WhiteboxCliff.png", new Color(0.46f, 0.51f, 0.57f, 1f)), 0.22f, 0.04f, 14f),
-                EnsureTerrainLayer("TL_HighPeakMistStone", EnsureWhiteboxSwatch("Tex_WhiteboxSummit.png", new Color(0.68f, 0.74f, 0.79f, 1f)), 0.18f, 0.00f, 16f)
+                EnsureTerrainLayer("TL_MountainGrass", meadowTex, 0.06f, 0.00f, 22f),
+                EnsureTerrainLayer("TL_StonePath", pathTex, 0.14f, 0.00f, 12f),
+                EnsureTerrainLayer("TL_CliffRock", EnsureWhiteboxSwatch("Tex_WhiteboxCliff.png", new Color(0.46f, 0.51f, 0.57f, 1f)), 0.12f, 0.02f, 14f),
+                EnsureTerrainLayer("TL_HighPeakMistStone", EnsureWhiteboxSwatch("Tex_WhiteboxSummit.png", new Color(0.68f, 0.74f, 0.79f, 1f)), 0.10f, 0.00f, 16f)
             };
             data.terrainLayers = layers;
 
@@ -189,6 +191,19 @@ namespace Xianxia.Editor
         {
             float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
             return t * t * (3f - 2f * t);
+        }
+
+        private static Texture2D LoadInkTile(string fileName)
+        {
+            string path = "Assets/_Project/Art/Textures/InkFoliage/" + fileName;
+            if (!File.Exists(path)) return null;
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer)
+            {
+                importer.sRGBTexture = true; importer.mipmapEnabled = true;
+                importer.filterMode = FilterMode.Bilinear; importer.wrapMode = TextureWrapMode.Repeat;
+                importer.alphaIsTransparency = false; importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         private static Texture2D EnsureWhiteboxSwatch(string fileName, Color color)

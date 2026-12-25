@@ -42,7 +42,7 @@ namespace Xianxia.Editor
 
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
             var props = BuildInteriorProps(pavilion.root, mats);
-            var f1Built = M0SecondFloorBuilder.Build(pavilion.root, mats.wood, mats.wallPlaster, mats.wallCap, mats.roof, mats.herbCabinet, mats.crate);
+            var f1Built = M0SecondFloorBuilder.Build(pavilion.root, mats.wood, mats.wallPlaster, mats.wallCap, mats.roof, mats.herbCabinet, mats.crate, mats.lanternPaper);
             pavilion.floorLayer.roofRenderers = f1Built.roof;
             pavilion.floorLayer.floors = new[]
             {
@@ -58,9 +58,9 @@ namespace Xianxia.Editor
                 },
                 f1Built.floor1
             };
-            SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, props.furnace, f1Built.upperLantern);
+            SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, props.furnace, f1Built.upperLantern, f1Built.upperWindowSpot, mats.wallCap, mats.lanternPaper);
             lightingCtrl.exteriorScenicLights = scenicLights;
-            var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap, mats.bronze, mats.roof);
+            var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap, mats.bronze, mats.roof, mats.spiritSwordMat);
 
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, props.furnace, profiles);
             rigRefs.rig.playerController = playerRefs.controller;
@@ -128,6 +128,7 @@ namespace Xianxia.Editor
         {
             public Material stone, wood, wallPlaster, wallCap, roof, cliff, mountain;
             public Material bamboo, bambooPole, bronze, emissiveCore, cultivator, lightBeam, herbCabinet, crate;
+            public Material lanternPaper, spiritSwordMat;
         }
 
         private struct VolumeProfileSet
@@ -159,6 +160,10 @@ namespace Xianxia.Editor
             m.crate = MakeMat("Mat_Crate", cutShader, null, new Color(0.74f, 0.61f, 0.46f), 0.22f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore = MakeMat("Mat_FurnaceFire", cutShader, null, new Color(1f, 0.55f, 0.18f), 0.2f, 0f, false, false, 0f, Vector2.one);
             m.emissiveCore.SetColor("_EmissionColor", new Color(2.2f, 0.85f, 0.22f, 1f));
+            m.lanternPaper = MakeMat("Mat_LanternPaper", cutShader, null, new Color(1.0f, 0.90f, 0.68f), 0.15f, 0f, false, false, 0f, Vector2.one);
+            m.lanternPaper.SetColor("_EmissionColor", new Color(2.1f, 1.35f, 0.52f, 1f));
+            m.spiritSwordMat = MakeMat("Mat_SpiritSword", cutShader, null, new Color(0.76f, 0.96f, 1.0f), 0.85f, 0.35f, false, false, 0f, Vector2.one);
+            m.spiritSwordMat.SetColor("_EmissionColor", new Color(0.45f, 1.65f, 1.85f, 1f));
             m.cultivator = MakeMat("Mat_CultivatorWhitebox", cutShader, null, new Color(0.86f, 0.89f, 0.87f), 0.18f, 0f, false, false, 0f, Vector2.one);
 
             Shader beamShader = Shader.Find("Xianxia/URP/VolumetricLightBeam");
@@ -253,20 +258,20 @@ namespace Xianxia.Editor
                 ca.contrast.overrideState = true; ca.contrast.value = 8f;
                 ca.saturation.overrideState = true; ca.saturation.value = 8f;
                 var st = AddOrGet<SplitToning>(profile);
-                st.shadows.overrideState = true; st.shadows.value = new Color(0.48f, 0.50f, 0.54f);
-                st.highlights.overrideState = true; st.highlights.value = new Color(0.52f, 0.51f, 0.49f);
+                st.shadows.overrideState = true; st.shadows.value = new Color(0.45f, 0.49f, 0.56f);
+                st.highlights.overrideState = true; st.highlights.value = new Color(0.55f, 0.51f, 0.46f);
                 var bl = AddOrGet<Bloom>(profile);
                 bl.threshold.overrideState = true; bl.threshold.value = 1.15f;
                 bl.intensity.overrideState = true; bl.intensity.value = 0.24f;
                 bl.highQualityFiltering.overrideState = true; bl.highQualityFiltering.value = true;
                 var gtao = AddOrGet<ScreenSpaceAmbientOcclusionVolumeOverride>(profile);
-                M0PipelineConfigurator.ConfigureGtaoOverride(gtao, 0.72f, 0.45f, 0.14f, 36, 75f);
+                M0PipelineConfigurator.ConfigureGtaoOverride(gtao, 0.78f, 0.45f, 0.14f, 36, 75f);
                 var ssr = AddOrGet<ScreenSpaceReflectionVolumeSettings>(profile);
-                M0PipelineConfigurator.ConfigureSsrOverride(ssr, 0.92f, 0.18f, 0.32f);
+                M0PipelineConfigurator.ConfigureSsrOverride(ssr, 0.96f, 0.18f, 0.32f);
                 var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
                 M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.05f);
                 var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
-                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0022f, 0.010f, -9f, 0.14f, 85f, 32, 0.65f, 0.90f, 0.12f, 0.25f, 0.85f, 0.42f);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0042f, 0.012f, -9f, 0.14f, 85f, 36, 0.68f, 0.95f, 0.14f, 0.28f, 1.25f, 0.48f);
                 var dof = AddOrGet<DepthOfField>(profile);
                 dof.mode.overrideState = true; dof.mode.value = DepthOfFieldMode.Gaussian;
                 dof.gaussianStart.overrideState = true; dof.gaussianStart.value = 32f;
@@ -479,86 +484,101 @@ namespace Xianxia.Editor
 
         private static (Transform furnace, Renderer[] furnRenderers) BuildInteriorProps(Transform pavilion, MaterialSet mats)
         {
-            GameObject furnace = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            furnace.name = "AlchemyFurnace_Bronze";
+            var furnace = new GameObject("AlchemyFurnace_Bronze");
             furnace.transform.SetParent(pavilion, false);
-            furnace.transform.localPosition = new Vector3(-0.3f, 0.72f, 0.6f);
-            furnace.transform.localScale = new Vector3(1.55f, 0.68f, 1.55f);
-            Renderer furnRen = furnace.GetComponent<Renderer>();
-            furnRen.sharedMaterial = mats.bronze;
+            furnace.transform.localPosition = new Vector3(-0.3f, 0.08f, 0.6f);
+            var col = furnace.AddComponent<CapsuleCollider>();
+            col.radius = 0.80f; col.height = 1.65f; col.center = new Vector3(0f, 0.82f, 0f);
 
-            GameObject fireCore = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            fireCore.name = "FurnaceFireCore";
-            fireCore.transform.SetParent(furnace.transform, false);
-            fireCore.transform.localPosition = new Vector3(0f, 1.05f, 0f);
-            fireCore.transform.localScale = new Vector3(0.58f, 0.42f, 0.58f);
-            Object.DestroyImmediate(fireCore.GetComponent<Collider>());
-            Renderer fireRen = fireCore.GetComponent<Renderer>();
-            fireRen.sharedMaterial = mats.emissiveCore;
+            var rens = new System.Collections.Generic.List<Renderer>(14);
+            Renderer Part(PrimitiveType pt, string nm, Transform p, Vector3 pos, Vector3 scl, Quaternion rot, Material mat)
+            {
+                var g = GameObject.CreatePrimitive(pt); g.name = nm; g.transform.SetParent(p, false);
+                g.transform.localPosition = pos; g.transform.localScale = scl; g.transform.localRotation = rot;
+                Object.DestroyImmediate(g.GetComponent<Collider>());
+                var r = g.GetComponent<Renderer>(); r.sharedMaterial = mat; rens.Add(r); return r;
+            }
 
-            GameObject lightGo = new GameObject("Furnace_PointLight");
+            var body = new GameObject("CauldronBody").transform;
+            body.SetParent(furnace.transform, false);
+            Part(PrimitiveType.Sphere, "FurnaceBelly", body, new Vector3(0f, 0.72f, 0f), new Vector3(1.36f, 0.90f, 1.36f), Quaternion.identity, mats.bronze);
+            Part(PrimitiveType.Cylinder, "FurnaceRim", body, new Vector3(0f, 1.08f, 0f), new Vector3(1.16f, 0.085f, 1.16f), Quaternion.identity, mats.bronze);
+            Part(PrimitiveType.Cube, "FurnaceEar_L", body, new Vector3(-0.72f, 0.96f, 0f), new Vector3(0.14f, 0.36f, 0.24f), Quaternion.identity, mats.wallCap);
+            Part(PrimitiveType.Cube, "FurnaceEar_R", body, new Vector3(0.72f, 0.96f, 0f), new Vector3(0.14f, 0.36f, 0.24f), Quaternion.identity, mats.wallCap);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = (i * 120f + 30f) * Mathf.Deg2Rad;
+                Part(PrimitiveType.Cylinder, $"FurnaceLeg_{i}", body, new Vector3(Mathf.Cos(a) * 0.48f, 0.30f, Mathf.Sin(a) * 0.48f),
+                    new Vector3(0.18f, 0.32f, 0.18f), Quaternion.Euler(Mathf.Sin(a) * 14f, 0f, -Mathf.Cos(a) * 14f), mats.wallCap);
+            }
+            Part(PrimitiveType.Sphere, "FurnaceFireCore", body, new Vector3(0f, 1.16f, 0f), new Vector3(0.66f, 0.28f, 0.66f), Quaternion.identity, mats.emissiveCore);
+
+            var lid = new GameObject("FurnaceLid").transform;
+            lid.SetParent(furnace.transform, false);
+            lid.localPosition = new Vector3(0f, 1.18f, 0f);
+            Part(PrimitiveType.Sphere, "LidDome", lid, new Vector3(0f, 0.06f, 0f), new Vector3(0.96f, 0.28f, 0.96f), Quaternion.identity, mats.bronze);
+            Part(PrimitiveType.Sphere, "LidKnob", lid, new Vector3(0f, 0.26f, 0f), Vector3.one * 0.19f, Quaternion.identity, mats.bronze);
+
+            Part(PrimitiveType.Cylinder, "FurnaceSpiritRing", furnace.transform, new Vector3(0f, 0.02f, 0f), new Vector3(1.92f, 0.015f, 1.92f), Quaternion.identity, mats.emissiveCore);
+
+            var lightGo = new GameObject("Furnace_PointLight");
             lightGo.transform.SetParent(furnace.transform, false);
-            lightGo.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+            lightGo.transform.localPosition = new Vector3(0f, 1.65f, 0f);
             Light pl = lightGo.AddComponent<Light>();
-            pl.type = LightType.Point;
-            pl.color = new Color(1.0f, 0.62f, 0.28f);
-            pl.intensity = 2.4f;
-            pl.range = 8.5f;
-            pl.shadows = LightShadows.Soft;
+            pl.type = LightType.Point; pl.color = new Color(1.0f, 0.62f, 0.28f);
+            pl.intensity = 2.6f; pl.range = 9.0f; pl.shadows = LightShadows.Soft;
             lightGo.AddComponent<FurnaceLightFlicker>();
 
-            Renderer cab = MakeBox("HerbCabinet", pavilion, new Vector3(-2.65f, 0.95f, 2.55f), new Vector3(1.8f, 1.9f, 0.7f), mats.herbCabinet).GetComponent<Renderer>();
-            Renderer crateA = MakeBox("StorageCrate_A", pavilion, new Vector3(-2.5f, 0.45f, -1.6f), new Vector3(0.9f, 0.9f, 0.9f), mats.crate).GetComponent<Renderer>();
-            Renderer crateB = MakeBox("StorageCrate_B", pavilion, new Vector3(-1.7f, 0.35f, -1.9f), new Vector3(0.65f, 0.7f, 0.65f), mats.crate).GetComponent<Renderer>();
-            return (furnace.transform, new[] { furnRen, fireRen, cab, crateA, crateB });
+            rens.Add(MakeBox("HerbCabinet", pavilion, new Vector3(-2.65f, 0.95f, 2.55f), new Vector3(1.8f, 1.9f, 0.7f), mats.herbCabinet).GetComponent<Renderer>());
+            rens.Add(MakeBox("StorageCrate_A", pavilion, new Vector3(-2.5f, 0.45f, -1.6f), new Vector3(0.9f, 0.9f, 0.9f), mats.crate).GetComponent<Renderer>());
+            rens.Add(MakeBox("StorageCrate_B", pavilion, new Vector3(-1.7f, 0.35f, -1.9f), new Vector3(0.65f, 0.7f, 0.65f), mats.crate).GetComponent<Renderer>());
+            return (furnace.transform, rens.ToArray());
         }
 
-        private static SpatialLightingController BuildAtmosphereLights(Transform pavilion, Light sun, Transform furnace, Light upperLantern)
+        private static SpatialLightingController BuildAtmosphereLights(Transform pavilion, Light sun, Transform furnace, Light upperLantern, Light upperWindowSpot, Material frameMat, Material paperMat)
         {
+            void AddLanternMesh(Transform p)
+            {
+                var cap = MakeBox("Cap", p, new Vector3(0f, 0.20f, 0f), new Vector3(0.36f, 0.06f, 0.36f), frameMat);
+                Object.DestroyImmediate(cap.GetComponent<Collider>());
+                var bse = MakeBox("Base", p, new Vector3(0f, -0.20f, 0f), new Vector3(0.34f, 0.05f, 0.34f), frameMat);
+                Object.DestroyImmediate(bse.GetComponent<Collider>());
+                var core = MakeBox("PaperCore", p, Vector3.zero, new Vector3(0.26f, 0.34f, 0.26f), paperMat);
+                Object.DestroyImmediate(core.GetComponent<Collider>());
+            }
+
             GameObject winGo = new GameObject("IndoorWindow_SpotLight");
             winGo.transform.SetParent(pavilion, false);
             winGo.transform.localPosition = new Vector3(0f, 3.3f, 5.4f);
             winGo.transform.LookAt(pavilion.TransformPoint(new Vector3(0f, 0.1f, 0.4f)));
             Light winSpot = winGo.AddComponent<Light>();
-            winSpot.type = LightType.Spot;
-            winSpot.innerSpotAngle = 38f;
-            winSpot.spotAngle = 68f;
-            winSpot.range = 14f;
-            winSpot.color = new Color(1.0f, 0.88f, 0.64f);
-            winSpot.intensity = 1.0f;
-            winSpot.shadows = LightShadows.Soft;
-            if (upperLantern != null) upperLantern.shadows = LightShadows.Soft;
+            winSpot.type = LightType.Spot; winSpot.innerSpotAngle = 38f; winSpot.spotAngle = 68f;
+            winSpot.range = 14f; winSpot.color = new Color(1.0f, 0.88f, 0.64f); winSpot.intensity = 2.2f; winSpot.shadows = LightShadows.Soft;
+            if (upperLantern != null) upperLantern.shadows = LightShadows.None;
 
             GameObject cornerGo = new GameObject("IndoorCorner_LanternLight");
             cornerGo.transform.SetParent(pavilion, false);
-            cornerGo.transform.localPosition = new Vector3(-2.3f, 2.15f, 1.9f);
+            cornerGo.transform.localPosition = new Vector3(-2.3f, 2.125f, 1.9f);
+            AddLanternMesh(cornerGo.transform);
             Light corner = cornerGo.AddComponent<Light>();
-            corner.type = LightType.Point;
-            corner.color = new Color(1.0f, 0.64f, 0.28f);
-            corner.range = 6.5f;
-            corner.intensity = 0.8f;
+            corner.type = LightType.Point; corner.color = new Color(1.0f, 0.64f, 0.28f); corner.range = 7.0f; corner.intensity = 0.8f;
 
             GameObject doorGo = new GameObject("ExteriorDoorway_LanternLight");
             doorGo.transform.SetParent(pavilion, false);
             doorGo.transform.localPosition = new Vector3(0f, 2.55f, -4.1f);
+            AddLanternMesh(doorGo.transform);
             Light doorway = doorGo.AddComponent<Light>();
-            doorway.type = LightType.Point;
-            doorway.color = new Color(1.0f, 0.61f, 0.25f);
-            doorway.range = 8.5f;
-            doorway.intensity = 4.8f;
+            doorway.type = LightType.Point; doorway.color = new Color(1.0f, 0.61f, 0.25f); doorway.range = 8.5f; doorway.intensity = 4.8f;
 
             SpatialLightingController ctrl = pavilion.gameObject.AddComponent<SpatialLightingController>();
-            ctrl.directionalSun = sun;
-            ctrl.windowSpotLight = winSpot;
-            ctrl.cornerLanternLight = corner;
-            ctrl.exteriorDoorwayLantern = doorway;
-            ctrl.upperFloorLanternLight = upperLantern;
-            ctrl.furnaceFlicker = furnace.GetComponentInChildren<FurnaceLightFlicker>();
+            ctrl.directionalSun = sun; ctrl.windowSpotLight = winSpot; ctrl.upperWindowSpotLight = upperWindowSpot;
+            ctrl.cornerLanternLight = corner; ctrl.exteriorDoorwayLantern = doorway;
+            ctrl.upperFloorLanternLight = upperLantern; ctrl.furnaceFlicker = furnace.GetComponentInChildren<FurnaceLightFlicker>();
             return ctrl;
         }
 
         private static (Transform root, CultivatorController controller, PixelBillboardVisual visual) BuildCultivatorPlayer(
-            Material robeMat, Material skinMat, Material hairMat, Material bronzeMat, Material trimMat)
+            Material robeMat, Material skinMat, Material hairMat, Material bronzeMat, Material trimMat, Material spiritSwordMat)
         {
             GameObject player = new GameObject("Cultivator_Player");
             player.transform.position = new Vector3(0f, 0.05f, -5.8f);
@@ -595,9 +615,33 @@ namespace Xianxia.Editor
                 Part(PrimitiveType.Cylinder, "SwordHilt", sword, new Vector3(0f, 0.72f, 0f), new Vector3(0.04f, 0.14f, 0.04f), Quaternion.identity, hairMat)
             };
 
+            var mount = new GameObject("MountFlyingSword").transform;
+            mount.SetParent(pawn, false);
+            mount.localPosition = new Vector3(0f, 0.06f, 0.05f);
+            var mBlade = Part(PrimitiveType.Cube, "MountBlade", mount, new Vector3(0f, 0.015f, 0.08f), new Vector3(0.20f, 0.038f, 1.92f), Quaternion.identity, spiritSwordMat);
+            var mTip = Part(PrimitiveType.Cube, "MountTip", mount, new Vector3(0f, 0.015f, 1.04f), new Vector3(0.145f, 0.035f, 0.145f), Quaternion.Euler(0f, 45f, 0f), spiritSwordMat);
+            var mGuard = Part(PrimitiveType.Cube, "MountGuard", mount, new Vector3(0f, 0.018f, -0.70f), new Vector3(0.52f, 0.065f, 0.09f), Quaternion.identity, bronzeMat);
+            var mHilt = Part(PrimitiveType.Cylinder, "MountHilt", mount, new Vector3(0f, 0.018f, -0.92f), new Vector3(0.065f, 0.20f, 0.065f), Quaternion.Euler(90f, 0f, 0f), hairMat);
+            var mAura = Part(PrimitiveType.Cube, "SwordAuraDisc", mount, new Vector3(0f, -0.012f, 0.10f), new Vector3(0.32f, 0.010f, 2.04f), Quaternion.identity, spiritSwordMat);
+            var trailGo = new GameObject("SwordTrail");
+            trailGo.transform.SetParent(mount, false);
+            trailGo.transform.localPosition = new Vector3(0f, 0f, -0.92f);
+            var trail = trailGo.AddComponent<TrailRenderer>();
+            trail.time = 0.40f; trail.minVertexDistance = 0.10f; trail.widthMultiplier = 0.24f;
+            trail.emitting = false; trail.shadowCastingMode = ShadowCastingMode.Off; trail.receiveShadows = false;
+            trail.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.55f, 0.96f, 1.0f), 0f), new GradientColorKey(new Color(0.18f, 0.55f, 0.95f), 1f) },
+                new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = grad;
+            mount.gameObject.SetActive(false);
+
             PixelBillboardVisual vis = pawn.gameObject.AddComponent<PixelBillboardVisual>();
-            vis.controller = ctrl;
-            vis.whiteboxBodyRenderers = parts;
+            vis.controller = ctrl; vis.whiteboxBodyRenderers = parts;
+            vis.backSwordRoot = sword; vis.mountSwordRoot = mount;
+            vis.mountSwordRenderers = new[] { mBlade, mTip, mGuard, mHilt, mAura };
+            vis.swordTrail = trail; vis.swordAuraRenderer = mAura;
             return (player.transform, ctrl, vis);
         }
 

@@ -36,12 +36,12 @@ namespace Xianxia.Runtime
                 case SpatialCameraMode.Flight:
                     return new CameraModeSettings
                     {
-                        fov = 64f, pitchDegrees = 12f, minPitchDegrees = -20f, maxPitchDegrees = 55f,
-                        frustumHeight = 9.5f, minFrustumHeight = 5.0f, maxFrustumHeight = 20.0f,
+                        fov = 62f, pitchDegrees = 14f, minPitchDegrees = -20f, maxPitchDegrees = 55f,
+                        frustumHeight = 8.4f, minFrustumHeight = 5.0f, maxFrustumHeight = 20.0f,
                         nearClipPlane = 0.35f, shoulderOffsetRight = 0f,
                         yawSnapEnabled = false, allowFreeOrbit = true,
                         targetYawDegrees = 0f, positionSmoothTime = 0.12f, fovSmoothTime = 0.32f,
-                        focusOffset = new Vector3(0f, 1.1f, 0f)
+                        focusOffset = new Vector3(0f, 1.05f, 0f)
                     };
                 case SpatialCameraMode.Indoor:
                     return new CameraModeSettings

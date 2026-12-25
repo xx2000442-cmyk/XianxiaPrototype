@@ -84,6 +84,7 @@ namespace Xianxia.Runtime
             private static readonly int VolFogTintId = Shader.PropertyToID("_VolFogTint");
             private static readonly int VolLightPosRangeId = Shader.PropertyToID("_VolLightPosRange");
             private static readonly int VolLightColorId = Shader.PropertyToID("_VolLightColor");
+            private static readonly int VolLightSpotDirId = Shader.PropertyToID("_VolLightSpotDir");
             private static readonly int VolLightCountId = Shader.PropertyToID("_VolLightCount");
 
             private readonly MaterialPropertyBlock _mpbRaymarch = new MaterialPropertyBlock();
@@ -92,6 +93,8 @@ namespace Xianxia.Runtime
             private readonly MaterialPropertyBlock _mpbComposite = new MaterialPropertyBlock();
             private readonly Vector4[] _lightPosRange = new Vector4[MaxVolLights];
             private readonly Vector4[] _lightColors = new Vector4[MaxVolLights];
+            private readonly Vector4[] _lightSpotDirs = new Vector4[MaxVolLights];
+            private readonly float[] _lightScores = new float[MaxVolLights];
 
             private Material _material;
             private VolumetricFogVolumeComponent _volume;
@@ -120,6 +123,7 @@ namespace Xianxia.Runtime
                 public Vector4 fogTint;
                 public Vector4[] lightPosRange;
                 public Vector4[] lightColors;
+                public Vector4[] lightSpotDirs;
                 public int lightCount;
                 public Vector4 halfTexelSize;
             }
@@ -134,24 +138,44 @@ namespace Xianxia.Runtime
                 public int passIndex;
             }
 
-            private int CollectLocalLights(UniversalLightData lightData)
+            private int CollectLocalLights(UniversalLightData lightData, Vector3 camPos)
             {
                 int count = 0;
                 var lights = lightData.visibleLights;
-                for (int i = 0; i < lights.Length && count < MaxVolLights; i++)
+                for (int i = 0; i < lights.Length; i++)
                 {
                     var vl = lights[i];
-                    if (vl.lightType != LightType.Point && vl.lightType != LightType.Spot)
-                        continue;
-                    if (vl.range <= 0.1f)
+                    if ((vl.lightType != LightType.Point && vl.lightType != LightType.Spot) || vl.range <= 0.1f)
                         continue;
 
                     Vector3 pos = vl.localToWorldMatrix.GetColumn(3);
-                    float invRangeSq = 1f / (vl.range * vl.range);
-                    _lightPosRange[count] = new Vector4(pos.x, pos.y, pos.z, invRangeSq);
                     Color fc = vl.finalColor;
-                    _lightColors[count] = new Vector4(fc.r, fc.g, fc.b, 1f);
-                    count++;
+                    float distSq = (pos - camPos).sqrMagnitude;
+                    float score = (fc.maxColorComponent * vl.range) / (1f + distSq * 0.06f);
+
+                    if (count == MaxVolLights && score <= _lightScores[MaxVolLights - 1]) continue;
+                    int insert = count < MaxVolLights ? count++ : MaxVolLights - 1;
+                    while (insert > 0 && score > _lightScores[insert - 1])
+                    {
+                        _lightScores[insert] = _lightScores[insert - 1];
+                        _lightPosRange[insert] = _lightPosRange[insert - 1];
+                        _lightColors[insert] = _lightColors[insert - 1];
+                        _lightSpotDirs[insert] = _lightSpotDirs[insert - 1];
+                        insert--;
+                    }
+                    _lightScores[insert] = score;
+                    _lightPosRange[insert] = new Vector4(pos.x, pos.y, pos.z, 1f / (vl.range * vl.range));
+                    _lightColors[insert] = new Vector4(fc.r, fc.g, fc.b, 1f);
+                    if (vl.lightType == LightType.Spot)
+                    {
+                        Vector3 dir = ((Vector3)vl.localToWorldMatrix.GetColumn(2)).normalized;
+                        float cosOuter = Mathf.Cos(vl.spotAngle * 0.5f * Mathf.Deg2Rad);
+                        _lightSpotDirs[insert] = new Vector4(dir.x, dir.y, dir.z, cosOuter);
+                    }
+                    else
+                    {
+                        _lightSpotDirs[insert] = new Vector4(0f, -1f, 0f, -2f);
+                    }
                 }
                 return count;
             }
@@ -181,7 +205,7 @@ namespace Xianxia.Runtime
                 Vector4 halfTexel = new Vector4(1f / halfDesc.width, 1f / halfDesc.height, halfDesc.width, halfDesc.height);
                 Matrix4x4 proj = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(0), true);
                 Matrix4x4 invVP = Matrix4x4.Inverse(proj * cameraData.GetViewMatrix(0));
-                int lightCount = CollectLocalLights(lightData);
+                int lightCount = CollectLocalLights(lightData, cameraData.worldSpaceCameraPos);
                 Color tint = _volume.fogTint.value.linear;
 
                 using (var builder = renderGraph.AddRasterRenderPass<RaymarchPassData>("Volumetric Fog Raymarch", out var pd, profilingSampler))
@@ -193,7 +217,7 @@ namespace Xianxia.Runtime
                     pd.scatterParams = new Vector4(_volume.maxDistance.value, _volume.stepCount.value, _volume.anisotropy.value, _volume.sunScatterIntensity.value);
                     pd.extraParams = new Vector4(_volume.ambientScatterIntensity.value, _volume.noiseStrength.value, _volume.noiseScale.value, _volume.maxFogOpacity.value);
                     pd.fogTint = new Vector4(tint.r, tint.g, tint.b, _volume.localLightScatter.value);
-                    pd.lightPosRange = _lightPosRange; pd.lightColors = _lightColors; pd.lightCount = lightCount;
+                    pd.lightPosRange = _lightPosRange; pd.lightColors = _lightColors; pd.lightSpotDirs = _lightSpotDirs; pd.lightCount = lightCount;
 
                     builder.UseTexture(pd.depthTex, AccessFlags.Read);
                     if (pd.shadowTex.IsValid()) builder.UseTexture(pd.shadowTex, AccessFlags.Read);
@@ -209,6 +233,7 @@ namespace Xianxia.Runtime
                         data.mpb.SetVector(VolFogTintId, data.fogTint);
                         data.mpb.SetVectorArray(VolLightPosRangeId, data.lightPosRange);
                         data.mpb.SetVectorArray(VolLightColorId, data.lightColors);
+                        data.mpb.SetVectorArray(VolLightSpotDirId, data.lightSpotDirs);
                         data.mpb.SetInt(VolLightCountId, data.lightCount);
                         ctx.cmd.DrawProcedural(Matrix4x4.identity, data.material, 0, MeshTopology.Triangles, 3, 1, data.mpb);
                     });

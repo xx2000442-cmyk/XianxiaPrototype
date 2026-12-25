@@ -37,12 +37,13 @@ namespace Xianxia.Runtime
 
         [Header("Third-Person Immersion")]
         public float sprintFovBoost = 6.5f;
+        public float flightBoostFovBoost = 10.5f;
         public float lookAheadDistance = 0.35f;
         public float walkBobAmplitude = 0.032f;
         public float walkBobSpeed = 9.5f;
         public float collisionRadius = 0.26f;
         public float collisionBuffer = 0.18f;
-        public float flightBankMaxDegrees = 5.5f;
+        public float flightBankMaxDegrees = 8.5f;
 
         [Header("URP Volume Blending")]
         public Volume outdoorVolume;
@@ -68,7 +69,7 @@ namespace Xianxia.Runtime
         private float _currentFrustumHeight, _heightVelocity, _currentYaw, _yawVelocity;
         private float _freeYaw, _prevYaw, _userPitch, _userFrustumHeight, _fpPitch, _currentNearClip;
         private float _currentShoulderOffset, _resolvedDistance, _currentRoll, _bobPhase;
-        private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight;
+        private float _firstPersonBlend, _firstPersonBlendVel, _indoorDimWeight, _shakeTrauma;
         private bool _firstPersonRequested, _initialized;
         private Color _outdoorFogColor;
         private DepthOfField _outdoorDof;
@@ -132,6 +133,8 @@ namespace Xianxia.Runtime
             if (!enabled) UnlockCursor();
         }
 
+        public void AddShake(float trauma) => _shakeTrauma = Mathf.Clamp01(_shakeTrauma + Mathf.Max(0f, trauma));
+
         public void OnFloatingOriginShift(Vector3 shiftDelta)
         {
             _smoothedFocusPos += shiftDelta;
@@ -182,7 +185,9 @@ namespace Xianxia.Runtime
             if (!_initialized) { _smoothedFocusPos = desiredFocus; _initialized = true; }
             else _smoothedFocusPos = Vector3.SmoothDamp(_smoothedFocusPos, desiredFocus, ref _focusVelocity, target.positionSmoothTime);
 
-            float desiredFov = target.fov + ((!isIndoor && isSprinting) ? sprintFovBoost : 0f);
+            bool isFlightBoost = _currentMode == SpatialCameraMode.Flight && playerController != null && playerController.IsFlightBoosting;
+            float fovBoost = (!isIndoor && isSprinting) ? sprintFovBoost : (isFlightBoost ? flightBoostFovBoost : 0f);
+            float desiredFov = target.fov + fovBoost;
             _currentFov = Mathf.SmoothDamp(_currentFov, desiredFov, ref _fovVelocity, target.fovSmoothTime);
             _currentPitch = Mathf.SmoothDamp(_currentPitch, _userPitch, ref _pitchVelocity, 0.10f);
             _currentFrustumHeight = Mathf.SmoothDamp(_currentFrustumHeight, _userFrustumHeight, ref _heightVelocity, 0.14f);
@@ -227,6 +232,18 @@ namespace Xianxia.Runtime
 
             transform.position = Vector3.Lerp(pos3P, pos1P, t);
             transform.rotation = Quaternion.Slerp(rot3P, rot1P, t);
+            if (isFlightBoost) _shakeTrauma = Mathf.Max(_shakeTrauma, 0.08f);
+            _shakeTrauma = Mathf.MoveTowards(_shakeTrauma, 0f, dt * 1.85f);
+            float sq = _shakeTrauma * _shakeTrauma;
+            if (sq > 1e-4f)
+            {
+                float nt = Time.time * 28f;
+                float nx = Mathf.PerlinNoise(nt, 1.3f) * 2f - 1f;
+                float ny = Mathf.PerlinNoise(2.7f, nt) * 2f - 1f;
+                float nz = Mathf.PerlinNoise(nt, 4.9f) * 2f - 1f;
+                transform.position += new Vector3(nx, ny, 0f) * (0.09f * sq);
+                transform.rotation *= Quaternion.Euler(ny * 1.6f * sq, nx * 1.6f * sq, nz * 1.4f * sq);
+            }
             _camera.fieldOfView = Mathf.Lerp(_currentFov, firstPersonFov, t);
             _camera.nearClipPlane = Mathf.Max(0.05f, Mathf.Lerp(_currentNearClip, firstPersonNearClip, t));
 

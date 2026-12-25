@@ -23,6 +23,7 @@ Shader "Hidden/Xianxia/URP/VolumetricFog"
         float4 _VolFogTint;        // rgb: fogTint, a: localLightScatter
         float4 _VolLightPosRange[8];
         float4 _VolLightColor[8];
+        float4 _VolLightSpotDir[8];
         int _VolLightCount;
 
         struct VolVaryings
@@ -76,6 +77,14 @@ Shader "Hidden/Xianxia/URP/VolumetricFog"
                 float d2 = dot(d, d);
                 float att = saturate(1.0 - d2 * _VolLightPosRange[i].w);
                 att = (att * att) / (1.0 + d2 * 0.45);
+                float4 spot = _VolLightSpotDir[i];
+                if (spot.w > -1.5)
+                {
+                    float3 fromLight = -d * rsqrt(max(d2, 1e-4));
+                    float spotCos = dot(fromLight, spot.xyz);
+                    float cone = smoothstep(spot.w, lerp(spot.w, 1.0, 0.35), spotCos);
+                    att *= cone * cone;
+                }
                 sum += _VolLightColor[i].rgb * att;
             }
             return sum;

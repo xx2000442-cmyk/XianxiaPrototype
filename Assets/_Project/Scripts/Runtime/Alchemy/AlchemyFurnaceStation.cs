@@ -13,6 +13,8 @@ namespace Xianxia.Runtime
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         public FurnaceLightFlicker furnaceFlicker;
+        public FurnaceVfxController furnaceVfx;
+        public XianxiaCameraRig cameraRig;
         public Renderer fireCoreRenderer;
         public Renderer[] highlightRenderers;
         public Color highlightColor = new Color(1.0f, 0.80f, 0.28f, 1f);
@@ -30,6 +32,12 @@ namespace Xianxia.Runtime
 
         private MaterialPropertyBlock _coreMpb;
         private readonly Color _idleEmissive = new Color(2.2f, 0.85f, 0.22f, 1f);
+
+        private void Start()
+        {
+            if (cameraRig == null) cameraRig = FindAnyObjectByType<XianxiaCameraRig>();
+            furnaceVfx?.ResetIdle();
+        }
 
         public void Interact(PlayerInteractionController interactor) => Open(interactor);
 
@@ -83,15 +91,26 @@ namespace Xianxia.Runtime
                 return;
             }
             ActiveSession = new AlchemySession(recipe);
+            XianxiaProceduralSfx.PlayFireTick((int)FireLevel.Low);
             ActiveInteractor.ShowToast($"起炉炼制「{recipe.displayName}」！控温 [0-3] / 泄压 [Space]");
         }
 
-        public void SetFire(FireLevel fire) => ActiveSession?.SetFire(fire);
+        public void SetFire(FireLevel fire)
+        {
+            if (ActiveSession == null || ActiveSession.Outcome != AlchemyOutcome.InProgress || ActiveSession.Fire == fire) return;
+            ActiveSession.SetFire(fire);
+            XianxiaProceduralSfx.PlayFireTick((int)fire);
+        }
 
         public void VentPressure()
         {
-            if (ActiveSession != null && ActiveSession.TryVentPressure() && furnaceFlicker != null)
-                furnaceFlicker.TriggerBurst(new Color(0.58f, 0.88f, 1.0f), 2.4f, 0.45f);
+            if (ActiveSession != null && ActiveSession.TryVentPressure())
+            {
+                furnaceFlicker?.TriggerBurst(new Color(0.58f, 0.88f, 1.0f), 2.4f, 0.45f);
+                furnaceVfx?.PlayVentBurst();
+                cameraRig?.AddShake(0.22f);
+                XianxiaProceduralSfx.PlayVentHiss();
+            }
         }
 
         private void OnDisable() => ResetVisuals();
@@ -121,6 +140,9 @@ namespace Xianxia.Runtime
                     ActiveInteractor?.Inventory.AddPill(rName, q);
                     ActiveInteractor?.ShowToast($"丹成！炼出 {PlayerInventory.QualityName(q)}·{rName}", 4.0f);
                     furnaceFlicker?.TriggerBurst(new Color(1.0f, 0.85f, 0.30f), 7.5f, 1.25f);
+                    furnaceVfx?.PlaySuccessBurst();
+                    cameraRig?.AddShake(0.28f);
+                    XianxiaProceduralSfx.PlayPillSuccess();
                     ResetVisuals();
                 }
                 else if (ActiveSession.Outcome == AlchemyOutcome.Exploded)
@@ -128,6 +150,9 @@ namespace Xianxia.Runtime
                     string rName = ActiveSession.Recipe.displayName;
                     ActiveInteractor?.ShowToast($"轰——丹炉炸裂！「{rName}」化为药渣", 4.0f);
                     furnaceFlicker?.TriggerBurst(new Color(1.0f, 0.20f, 0.08f), 11.0f, 1.4f);
+                    furnaceVfx?.PlayExplosionBurst();
+                    cameraRig?.AddShake(0.85f);
+                    XianxiaProceduralSfx.PlayExplosion();
                     ResetVisuals();
                 }
             }
@@ -137,8 +162,11 @@ namespace Xianxia.Runtime
         {
             float heatN = Mathf.Clamp01((s.Temperature - 80f) / 760f);
             float pN = Mathf.Clamp01(s.Pressure / 100f);
+            bool danger = s.Pressure > 78f || s.Stability < 35f;
             Color hotCol = Color.Lerp(new Color(1.0f, 0.56f, 0.18f), new Color(1.0f, 0.22f, 0.08f), pN);
             furnaceFlicker?.SetAlchemyFeedback(heatN * 3.8f, hotCol, 0.35f + pN * 0.55f, pN * 1.4f);
+            furnaceVfx?.ApplyAlchemyState(true, s.Fire, heatN, pN, s.IsInIdealRange, danger);
+            if (s.Pressure > 82f) cameraRig?.AddShake(Mathf.Min(0.06f, Time.deltaTime * 0.6f));
             if (fireCoreRenderer != null)
             {
                 if (_coreMpb == null) _coreMpb = new MaterialPropertyBlock();
@@ -150,6 +178,7 @@ namespace Xianxia.Runtime
         private void ResetVisuals()
         {
             furnaceFlicker?.SetAlchemyFeedback(0f, _idleEmissive, 0f, 0f);
+            furnaceVfx?.ResetIdle();
             fireCoreRenderer?.SetPropertyBlock(null);
         }
     }

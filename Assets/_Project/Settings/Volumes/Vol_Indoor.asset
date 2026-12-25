@@ -199,10 +199,10 @@ MonoBehaviour:
     m_Value: 1
   density:
     m_OverrideState: 1
-    m_Value: 0.0022
+    m_Value: 0.0042
   heightFogDensity:
     m_OverrideState: 1
-    m_Value: 0.01
+    m_Value: 0.012
   baseHeight:
     m_OverrideState: 1
     m_Value: -9
@@ -214,31 +214,31 @@ MonoBehaviour:
     m_Value: 85
   stepCount:
     m_OverrideState: 1
-    m_Value: 32
+    m_Value: 36
   anisotropy:
     m_OverrideState: 1
-    m_Value: 0.65
+    m_Value: 0.68
   sunScatterIntensity:
     m_OverrideState: 1
-    m_Value: 0.9
+    m_Value: 0.95
   ambientScatterIntensity:
     m_OverrideState: 1
-    m_Value: 0.12
+    m_Value: 0.14
   fogTint:
     m_OverrideState: 1
     m_Value: {r: 0.92, g: 0.96, b: 1, a: 1}
   noiseStrength:
     m_OverrideState: 1
-    m_Value: 0.25
+    m_Value: 0.28
   noiseScale:
     m_OverrideState: 1
     m_Value: 0.045
   localLightScatter:
     m_OverrideState: 1
-    m_Value: 0.85
+    m_Value: 1.25
   maxFogOpacity:
     m_OverrideState: 1
-    m_Value: 0.42
+    m_Value: 0.48
 --- !u!114 &2207902045390741194
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -254,10 +254,10 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {r: 0.48, g: 0.5, b: 0.54, a: 1}
+    m_Value: {r: 0.45, g: 0.49, b: 0.56, a: 1}
   highlights:
     m_OverrideState: 1
-    m_Value: {r: 0.52, g: 0.51, b: 0.49, a: 1}
+    m_Value: {r: 0.55, g: 0.51, b: 0.46, a: 1}
   balance:
     m_OverrideState: 0
     m_Value: 0
@@ -282,7 +282,7 @@ MonoBehaviour:
     m_Value: 2
   m_Intensity:
     m_OverrideState: 1
-    m_Value: 0.72
+    m_Value: 0.78
   m_Radius:
     m_OverrideState: 1
     m_Value: 0.45
@@ -404,7 +404,7 @@ MonoBehaviour:
     m_Value: 1
   reflectionStrength:
     m_OverrideState: 1
-    m_Value: 0.92
+    m_Value: 0.96
   clampReflectedColor:
     m_OverrideState: 0
     m_Value: 0

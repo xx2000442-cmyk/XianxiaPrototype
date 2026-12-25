@@ -6,10 +6,10 @@ namespace Xianxia.Editor
 {
     internal static class M0SecondFloorBuilder
     {
-        public static (FloorLevelData floor1, Renderer[] roof, Light upperLantern) Build(
+        public static (FloorLevelData floor1, Renderer[] roof, Light upperLantern, Light upperWindowSpot) Build(
             Transform pavilion,
             Material woodMat, Material wallPlasterMat, Material wallCapMat,
-            Material roofMat, Material cabinetMat, Material crateMat)
+            Material roofMat, Material cabinetMat, Material crateMat, Material lanternPaperMat)
         {
             const float yBase = 3.35f;
             BuildEastStaircase(pavilion, woodMat, wallCapMat);
@@ -46,19 +46,35 @@ namespace Xianxia.Editor
             Renderer desk = Box("Floor1_StudyDesk", pavilion, new Vector3(-1.35f, yBase + 0.45f, 0.1f), new Vector3(1.8f, 0.78f, 0.95f), crateMat).GetComponent<Renderer>();
             Renderer mat = Box("Floor1_MeditationMat", pavilion, new Vector3(0.35f, yBase + 0.12f, -0.35f), new Vector3(1.3f, 0.08f, 1.3f), wallPlasterMat).GetComponent<Renderer>();
 
-            GameObject lantern = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            lantern.name = "Floor1_Lantern";
-            lantern.transform.SetParent(pavilion, false);
-            lantern.transform.localPosition = new Vector3(-1.35f, yBase + 1.05f, 0.1f);
-            lantern.transform.localScale = new Vector3(0.28f, 0.36f, 0.28f);
-            Object.DestroyImmediate(lantern.GetComponent<Collider>());
-            Renderer lanternRen = lantern.GetComponent<Renderer>();
-            lanternRen.sharedMaterial = wallCapMat;
-            Light lanternLight = lantern.AddComponent<Light>();
+            var lanternRoot = new GameObject("Floor1_Lantern").transform;
+            lanternRoot.SetParent(pavilion, false);
+            lanternRoot.localPosition = new Vector3(-1.35f, yBase + 1.05f, 0.1f);
+            var lCap = Box("LanternCap", lanternRoot, new Vector3(0f, 0.18f, 0f), new Vector3(0.32f, 0.05f, 0.32f), wallCapMat);
+            Object.DestroyImmediate(lCap.GetComponent<Collider>());
+            var lBase = Box("LanternBase", lanternRoot, new Vector3(0f, -0.18f, 0f), new Vector3(0.30f, 0.05f, 0.30f), wallCapMat);
+            Object.DestroyImmediate(lBase.GetComponent<Collider>());
+            var lCore = Box("LanternCore", lanternRoot, Vector3.zero, new Vector3(0.24f, 0.31f, 0.24f), lanternPaperMat);
+            Object.DestroyImmediate(lCore.GetComponent<Collider>());
+            Renderer lanternRen = lCore.GetComponent<Renderer>();
+            Light lanternLight = lanternRoot.gameObject.AddComponent<Light>();
             lanternLight.type = LightType.Point;
-            lanternLight.color = new Color(1.0f, 0.80f, 0.48f);
-            lanternLight.range = 7.5f;
-            lanternLight.intensity = 0.4f;
+            lanternLight.color = new Color(1.0f, 0.78f, 0.44f);
+            lanternLight.range = 8.0f;
+            lanternLight.intensity = 0.5f;
+            lanternLight.shadows = LightShadows.None;
+
+            var f1WinGo = new GameObject("F1_WindowSpotLight");
+            f1WinGo.transform.SetParent(pavilion, false);
+            f1WinGo.transform.localPosition = new Vector3(0f, yBase + 3.1f, 5.4f);
+            f1WinGo.transform.LookAt(pavilion.TransformPoint(new Vector3(0f, yBase + 0.15f, 0.3f)));
+            Light f1WinSpot = f1WinGo.AddComponent<Light>();
+            f1WinSpot.type = LightType.Spot;
+            f1WinSpot.innerSpotAngle = 36f;
+            f1WinSpot.spotAngle = 66f;
+            f1WinSpot.range = 14f;
+            f1WinSpot.color = new Color(1.0f, 0.90f, 0.68f);
+            f1WinSpot.intensity = 1.5f;
+            f1WinSpot.shadows = LightShadows.Soft;
 
             Renderer roofLow = Box("Roof_Eaves", pavilion, new Vector3(0f, 6.90f, 0f), new Vector3(9.8f, 0.35f, 8.8f), roofMat).GetComponent<Renderer>();
             Renderer roofMid = Box("Roof_Tier2", pavilion, new Vector3(0f, 7.50f, 0f), new Vector3(7.4f, 0.85f, 6.4f), roofMat).GetComponent<Renderer>();
@@ -68,13 +84,13 @@ namespace Xianxia.Editor
             {
                 floorSlabRenderers = new[] { slabMain, slabLand },
                 baseWallRenderers = baseWalls,
-                furnitureRenderers = new[] { stairRail, shelf, desk, mat, lanternRen },
+                furnitureRenderers = new[] { stairRail, shelf, desk, mat, lanternRen, lCap.GetComponent<Renderer>(), lBase.GetComponent<Renderer>() },
                 southUpperWallRenderers = southU,
                 northUpperWallRenderers = northU,
                 eastUpperWallRenderers = eastU,
                 westUpperWallRenderers = westU
             };
-            return (f1, new[] { roofLow, roofMid, roofRidge }, lanternLight);
+            return (f1, new[] { roofLow, roofMid, roofRidge }, lanternLight, f1WinSpot);
         }
 
         private static void BuildEastStaircase(Transform pavilion, Material stepMat, Material railMat)

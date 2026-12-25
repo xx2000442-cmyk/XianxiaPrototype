@@ -24,6 +24,10 @@ namespace Xianxia.Runtime
         private Button[] _recipeButtons;
         private Text[] _recipeBtnLabels;
         private Button _brewButton, _ventButton;
+        private Button[] _fireButtons = new Button[4];
+        private Color[] _fireBaseColors;
+        private Text _ventBtnLabel;
+        private string _lastCtrlText;
 
         private void Awake()
         {
@@ -101,15 +105,16 @@ namespace Xianxia.Runtime
             _progressFill = MakeBar(panel, "进度", -410, new Color(0.98f, 0.84f, 0.32f), out _progressLabel, out _);
 
             string[] fNames = { "熄火 [0]", "小火 [1]", "中火 [2]", "猛火 [3]" };
-            Color[] fCols = { new Color(0.24f, 0.26f, 0.30f), new Color(0.48f, 0.34f, 0.20f), new Color(0.72f, 0.38f, 0.16f), new Color(0.78f, 0.20f, 0.14f) };
+            _fireBaseColors = new[] { new Color(0.24f, 0.26f, 0.30f), new Color(0.48f, 0.34f, 0.20f), new Color(0.72f, 0.38f, 0.16f), new Color(0.78f, 0.20f, 0.14f) };
             for (int i = 0; i < 4; i++)
             {
                 FireLevel lv = (FireLevel)i;
-                var fb = MakeButton($"Fire_{i}", panel, new Vector2(28 + i * 123, -468), new Vector2(115, 38), fCols[i], fNames[i], out _);
+                var fb = MakeButton($"Fire_{i}", panel, new Vector2(28 + i * 123, -468), new Vector2(115, 38), _fireBaseColors[i], fNames[i], out _);
                 fb.onClick.AddListener(() => furnace?.SetFire(lv));
+                _fireButtons[i] = fb;
             }
 
-            _ventButton = MakeButton("VentBtn", panel, new Vector2(28, -514), new Vector2(236, 36), new Color(0.20f, 0.44f, 0.58f), "泄 压 降 温 [Space]", out _);
+            _ventButton = MakeButton("VentBtn", panel, new Vector2(28, -514), new Vector2(236, 36), new Color(0.20f, 0.44f, 0.58f), "泄 压 降 温 [Space]", out _ventBtnLabel);
             _ventButton.onClick.AddListener(() => furnace?.VentPressure());
             var closeBtn = MakeButton("CloseBtn", panel, new Vector2(276, -514), new Vector2(236, 36), new Color(0.34f, 0.26f, 0.26f), "离 炉 [Esc]", out _);
             closeBtn.onClick.AddListener(() => furnace?.Close());
@@ -122,12 +127,20 @@ namespace Xianxia.Runtime
         {
             if (_controlsText != null)
             {
-                string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
-                if (label != _lastTimeLabel)
+                var ctrl = interactor != null ? interactor.cultivator : null;
+                string next;
+                if (ctrl != null && ctrl.IsFlying)
                 {
-                    _lastTimeLabel = label;
-                    _controlsText.text = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  Space/Ctrl 升降  |  [/] 圆窗";
+                    float spd = ctrl.CurrentVelocity.magnitude;
+                    next = $"御剑飞行 · 高度 {ctrl.FlightAltitudeAboveGround:0.0}m · 速度 {spd:0.0}m/s  |  Space/Ctrl 升降  |  Shift 疾行  |  Tab 降落";
                 }
+                else
+                {
+                    string label = lighting != null ? lighting.CurrentTimeLabel : "正午";
+                    _lastTimeLabel = label;
+                    next = $"时辰：{label}（T 切换）  |  V 视角  |  Tab 御剑  |  Shift 冲刺/疾行  |  [/] 圆窗";
+                }
+                if (next != _lastCtrlText) { _lastCtrlText = next; _controlsText.text = next; }
             }
             if (interactor == null) return;
             _inventoryText.text = $"{interactor.Inventory.BuildHerbsSummary(interactor.Config)}\n\n— 丹药 —\n{interactor.Inventory.BuildPillsSummary()}";
@@ -177,6 +190,14 @@ namespace Xianxia.Runtime
             _brewButton.interactable = !brewing && rec != null && interactor.Inventory.CanCraft(rec);
             _brewBtnLabel.text = brewing ? "炼 制 中 ..." : "起 炉 炼 丹";
             _ventButton.interactable = brewing && s.VentCooldown <= 0f;
+            if (_ventBtnLabel != null)
+                _ventBtnLabel.text = (brewing && s.VentCooldown > 0.05f) ? $"泄压冷却 ({s.VentCooldown:0.0}s)" : "泄 压 降 温 [Space]";
+            for (int i = 0; i < _fireButtons.Length && _fireBaseColors != null; i++)
+            {
+                if (_fireButtons[i] == null) continue;
+                bool active = brewing && (int)s.Fire == i;
+                _fireButtons[i].image.color = active ? new Color(1.0f, 0.72f, 0.24f) : Color.Lerp(_fireBaseColors[i], new Color(0.14f, 0.16f, 0.20f), 0.52f);
+            }
 
             float temp = s != null ? s.Temperature : 180f;
             float pres = s != null ? s.Pressure : 0f;
@@ -197,7 +218,18 @@ namespace Xianxia.Runtime
             _stabilityLabel.text = $"稳定 {stab:0}%";
             SetBar(_progressFill, prog, new Color(0.98f, 0.84f, 0.32f));
             _progressLabel.text = $"进度 {prog * 100f:0}%";
-            _statusText.text = brewing ? $"当前火候：{s.Fire}" : (s != null && s.Outcome == AlchemyOutcome.Succeeded ? $"上次成丹：{PlayerInventory.QualityName(s.ResultQuality)}·{s.Recipe.displayName}" : (s != null && s.Outcome == AlchemyOutcome.Exploded ? "上次炼丹炸炉，请重新起炉" : "选定丹方后点击起炉"));
+            if (brewing)
+            {
+                bool danger = s.Pressure > 78f || s.Stability < 35f;
+                if (danger) { _statusText.color = new Color(1f, 0.36f, 0.28f); _statusText.text = "【灵压过载！速按 Space 泄压】"; }
+                else if (s.IsInIdealRange) { _statusText.color = new Color(0.45f, 0.98f, 0.62f); _statusText.text = "【火候恰当 · 灵气凝丹中】"; }
+                else { _statusText.color = new Color(1f, 0.84f, 0.44f); _statusText.text = $"当前火候：{s.Fire} · 调节 [0-3] 进入绿区"; }
+            }
+            else
+            {
+                _statusText.color = new Color(0.72f, 0.78f, 0.84f);
+                _statusText.text = s != null && s.Outcome == AlchemyOutcome.Succeeded ? $"上次成丹：{PlayerInventory.QualityName(s.ResultQuality)}·{s.Recipe.displayName}" : (s != null && s.Outcome == AlchemyOutcome.Exploded ? "上次炼丹炸炉，请重新起炉" : "选定丹方后点击起炉");
+            }
         }
 
         private RectTransform MakePanel(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size, Color col, bool goldTopBar = false)

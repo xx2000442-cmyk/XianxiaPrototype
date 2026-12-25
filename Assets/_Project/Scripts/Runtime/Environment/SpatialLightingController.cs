@@ -33,6 +33,7 @@ namespace Xianxia.Runtime
         [Header("Scene Lights")]
         public Light directionalSun;
         public Light windowSpotLight;
+        public Light upperWindowSpotLight;
         public Light cornerLanternLight;
         public Light exteriorDoorwayLantern;
         public Light upperFloorLanternLight;
@@ -44,11 +45,12 @@ namespace Xianxia.Runtime
         public float transitionSpeed = 2.4f;
 
         [Header("Local Light Intensities (Outdoor / Indoor)")]
-        public Vector2 windowSpotRange = new Vector2(2.5f, 9.0f);
-        public Vector2 cornerLanternRange = new Vector2(0.4f, 1.8f);
+        public Vector2 windowSpotRange = new Vector2(2.2f, 13.5f);
+        public Vector2 upperWindowSpotRange = new Vector2(1.5f, 11.5f);
+        public Vector2 cornerLanternRange = new Vector2(0.5f, 2.8f);
         public Vector2 doorwayLanternRange = new Vector2(1.2f, 0.6f);
-        public Vector2 upperLanternRange = new Vector2(0.4f, 2.4f);
-        public Vector2 furnaceIntensityRange = new Vector2(2.4f, 3.8f);
+        public Vector2 upperLanternRange = new Vector2(0.5f, 3.4f);
+        public Vector2 furnaceIntensityRange = new Vector2(2.6f, 5.2f);
 
         private Material _originalSkybox;
         private Material _runtimeSkybox;
@@ -91,7 +93,7 @@ namespace Xianxia.Runtime
                 sunEuler = new Vector3(54f, -38f, 0f), sunColor = new Color(1.0f, 0.975f, 0.925f),
                 outdoorSun = 1.95f, indoorSun = 1.55f,
                 outSky = new Color(0.50f, 0.68f, 0.92f), outEq = new Color(0.66f, 0.70f, 0.75f), outGnd = new Color(0.44f, 0.40f, 0.35f),
-                inSky = new Color(0.40f, 0.52f, 0.70f), inEq = new Color(0.48f, 0.51f, 0.56f), inGnd = new Color(0.34f, 0.30f, 0.26f),
+                inSky = new Color(0.29f, 0.39f, 0.55f), inEq = new Color(0.37f, 0.39f, 0.43f), inGnd = new Color(0.25f, 0.21f, 0.17f),
                 outFog = new Color(0.76f, 0.85f, 0.93f), inFog = new Color(0.64f, 0.73f, 0.82f),
                 outFogDensity = 0.0038f, inFogDensity = 0.0038f,
                 skyTint = new Color(0.45f, 0.68f, 0.96f), skyGround = new Color(0.68f, 0.73f, 0.78f),
@@ -179,7 +181,16 @@ namespace Xianxia.Runtime
                 _runtimeSkybox.SetFloat("_AtmosphereThickness", _activeMood.skyAtmosphere);
             }
 
-            if (windowSpotLight != null) windowSpotLight.intensity = Mathf.Lerp(windowSpotRange.x, windowSpotRange.y, w);
+            if (windowSpotLight != null)
+            {
+                windowSpotLight.intensity = Mathf.Lerp(windowSpotRange.x, windowSpotRange.y, w);
+                windowSpotLight.color = _activeMood.sunColor;
+            }
+            if (upperWindowSpotLight != null)
+            {
+                upperWindowSpotLight.intensity = Mathf.Lerp(upperWindowSpotRange.x, upperWindowSpotRange.y, w);
+                upperWindowSpotLight.color = _activeMood.sunColor;
+            }
             if (cornerLanternLight != null) cornerLanternLight.intensity = Mathf.Lerp(cornerLanternRange.x, cornerLanternRange.y, w);
             if (exteriorDoorwayLantern != null) exteriorDoorwayLantern.intensity = Mathf.Lerp(doorwayLanternRange.x, doorwayLanternRange.y, w);
             if (upperFloorLanternLight != null) upperFloorLanternLight.intensity = Mathf.Lerp(upperLanternRange.x, upperLanternRange.y, w);

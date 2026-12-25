@@ -41,18 +41,38 @@ namespace Xianxia.Editor
                 BuildHerbNode(herbGroup, $"Herb_{s.id}_{i}", s.id, s.name, s.col, new Vector3(s.x, y, s.z), cutShader, stoneMat);
             }
 
+            var vfxAssets = M1VfxBuilder.EnsureAssets(cutShader);
             AlchemyFurnaceStation station = null;
             if (furnaceTransform != null)
             {
                 station = furnaceTransform.gameObject.GetComponent<AlchemyFurnaceStation>();
                 if (station == null) station = furnaceTransform.gameObject.AddComponent<AlchemyFurnaceStation>();
                 station.furnaceFlicker = furnaceTransform.GetComponentInChildren<FurnaceLightFlicker>();
-                var fireCore = furnaceTransform.Find("FurnaceFireCore");
+                var fireCore = furnaceTransform.Find("CauldronBody/FurnaceFireCore") ?? furnaceTransform.Find("FurnaceFireCore");
                 station.fireCoreRenderer = fireCore != null ? fireCore.GetComponent<Renderer>() : null;
-                station.highlightRenderers = fireCore != null
-                    ? new[] { furnaceTransform.GetComponent<Renderer>(), fireCore.GetComponent<Renderer>() }
-                    : new[] { furnaceTransform.GetComponent<Renderer>() };
+
+                var ringTf = furnaceTransform.Find("FurnaceSpiritRing");
+                var ringRen = ringTf != null ? ringTf.GetComponent<Renderer>() : null;
+                if (ringRen != null) ringRen.sharedMaterial = vfxAssets.ringMat;
+
+                var vfx = furnaceTransform.gameObject.GetComponent<FurnaceVfxController>() ?? furnaceTransform.gameObject.AddComponent<FurnaceVfxController>();
+                vfx.furnaceLid = furnaceTransform.Find("FurnaceLid");
+                vfx.cauldronBody = furnaceTransform.Find("CauldronBody");
+                vfx.spiritRingRenderer = ringRen;
+                vfx.emberParticles = M1VfxBuilder.BuildEmbers(furnaceTransform, vfxAssets.addMat);
+                vfx.steamParticles = M1VfxBuilder.BuildSteam(furnaceTransform, vfxAssets.smokeMat);
+                station.furnaceVfx = vfx;
+
+                var meshRens = new System.Collections.Generic.List<Renderer>(12);
+                foreach (var rr in furnaceTransform.GetComponentsInChildren<Renderer>(true))
+                    if (!(rr is ParticleSystemRenderer)) meshRens.Add(rr);
+                station.highlightRenderers = meshRens.ToArray();
+                if (furnaceTransform.parent != null)
+                    M1VfxBuilder.BuildIndoorDustMotes(furnaceTransform.parent, vfxAssets.addMat);
             }
+
+            var vis = player.GetComponentInChildren<PixelBillboardVisual>(true);
+            if (vis != null && vis.swordTrail != null) vis.swordTrail.sharedMaterial = vfxAssets.addMat;
 
             var interactor = player.gameObject.GetComponent<PlayerInteractionController>();
             if (interactor == null) interactor = player.gameObject.AddComponent<PlayerInteractionController>();

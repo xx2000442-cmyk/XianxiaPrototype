@@ -60,6 +60,7 @@ namespace Xianxia.Runtime
         {
             if (!CanInteract || interactor == null) return;
             interactor.Inventory.AddHerb(herbId, harvestAmount);
+            XianxiaProceduralSfx.PlayHerbPickup();
             interactor.ShowToast($"采集成功：{displayName} +{harvestAmount}");
             _respawnTimer = respawnSeconds;
             if (visualRoot != null) visualRoot.SetActive(false);

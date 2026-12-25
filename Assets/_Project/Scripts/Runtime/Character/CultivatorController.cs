@@ -13,7 +13,11 @@ namespace Xianxia.Runtime
         public float sprintSpeed = 8.4f;
         public float acceleration = 14f;
         public float deceleration = 18f;
-        public float flightSpeed = 10.5f;
+        public float flightSpeed = 12.5f;
+        public float flightBoostSpeed = 22.0f;
+        public float flightAcceleration = 18f;
+        public float flightDrag = 3.2f;
+        public float flightClimbSpeed = 9.5f;
         public float flightHeight = 3.6f;
         public float gravity = -18f;
         public float benchInteractDistance = 3.0f;
@@ -24,6 +28,7 @@ namespace Xianxia.Runtime
         private CharacterController _controller;
         private Vector3 _horizontalVelocity;
         private float _verticalVelocity;
+        private float _flightTargetY;
         private bool _isFlying;
         private bool _isBenchFocused;
         private bool _preferFirstPersonOutdoors;
@@ -31,6 +36,10 @@ namespace Xianxia.Runtime
         public Vector2 FacingDirection { get; private set; } = new Vector2(0f, -1f);
         public Vector3 CurrentVelocity => _horizontalVelocity;
         public bool IsFlying => _isFlying;
+        public bool IsFlightBoosting { get; private set; }
+        public float FlightVerticalInput { get; private set; }
+        public float FlightSpeedRatio => Mathf.Clamp01(_horizontalVelocity.magnitude / Mathf.Max(0.1f, flightBoostSpeed));
+        public float FlightAltitudeAboveGround { get; private set; }
         public bool IsBenchFocused => _isBenchFocused;
         public bool IsSprinting { get; private set; }
         public bool PreferFirstPersonOutdoors => _preferFirstPersonOutdoors;
@@ -62,10 +71,22 @@ namespace Xianxia.Runtime
                     _preferFirstPersonOutdoors = !_preferFirstPersonOutdoors;
                 }
 
-                if (kb.tabKey.wasPressedThisFrame)
+                if (!_isBenchFocused && kb.tabKey.wasPressedThisFrame)
                 {
                     _isFlying = !_isFlying;
-                    if (_isFlying) _isBenchFocused = false;
+                    if (_isFlying)
+                    {
+                        float gY = SampleGroundHeight(transform.position);
+                        _flightTargetY = Mathf.Max(transform.position.y + 2.2f, gY + 2.2f);
+                        XianxiaProceduralSfx.PlaySwordUnsheathe();
+                    }
+                    else
+                    {
+                        _verticalVelocity = -1.5f;
+                        IsFlightBoosting = false;
+                        FlightVerticalInput = 0f;
+                        XianxiaProceduralSfx.PlaySwordLand();
+                    }
                 }
 
                 if (!externalInteractOverride && kb.fKey.wasPressedThisFrame && furnaceTarget != null && !_isFlying)
@@ -92,44 +113,60 @@ namespace Xianxia.Runtime
             }
 
             IsSprinting = IsMoving && !_isFlying && kb != null && kb.leftShiftKey.isPressed;
-            float targetSpeed = _isFlying ? flightSpeed : (IsSprinting ? sprintSpeed : walkSpeed);
+            IsFlightBoosting = _isFlying && kb != null && kb.leftShiftKey.isPressed;
+            float dt = Time.deltaTime;
+            float targetSpeed = _isFlying ? (IsFlightBoosting ? flightBoostSpeed : flightSpeed) : (IsSprinting ? sprintSpeed : walkSpeed);
             Vector3 targetHoriz = _isBenchFocused ? Vector3.zero : moveDir * targetSpeed;
-            float rate = targetHoriz.sqrMagnitude > 0.01f ? acceleration : deceleration;
-            _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetHoriz, rate * Time.deltaTime);
+            if (_isFlying)
+            {
+                if (IsMoving) _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetHoriz, flightAcceleration * dt);
+                else _horizontalVelocity = Vector3.Lerp(_horizontalVelocity, Vector3.zero, 1f - Mathf.Exp(-flightDrag * dt));
+            }
+            else
+            {
+                float rate = targetHoriz.sqrMagnitude > 0.01f ? acceleration : deceleration;
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetHoriz, rate * dt);
+            }
             Vector3 velocity = _horizontalVelocity;
 
             if (_isFlying)
             {
+                float vIn = 0f;
                 if (kb != null)
                 {
-                    if (kb.spaceKey.isPressed) flightHeight += 7.5f * Time.deltaTime;
-                    if (kb.leftCtrlKey.isPressed || kb.cKey.isPressed) flightHeight -= 7.5f * Time.deltaTime;
-                    flightHeight = Mathf.Clamp(flightHeight, 1.8f, 36f);
+                    if (kb.spaceKey.isPressed) vIn += 1f;
+                    if (kb.leftCtrlKey.isPressed || kb.cKey.isPressed) vIn -= 1f;
                 }
-                float groundY = 0f;
-                if (Terrain.activeTerrain != null)
-                {
-                    groundY = Terrain.activeTerrain.SampleHeight(transform.position) + Terrain.activeTerrain.transform.position.y;
-                }
-                if (Mathf.Abs(transform.position.x) <= 9.2f && Mathf.Abs(transform.position.z) <= 9.2f)
-                {
-                    groundY = Mathf.Max(groundY, 0f);
-                }
-                float targetY = groundY + flightHeight + Mathf.Sin(Time.time * 2.2f) * 0.12f;
-                velocity.y = (targetY - transform.position.y) * 5f;
+                FlightVerticalInput = Mathf.Lerp(FlightVerticalInput, vIn, 1f - Mathf.Exp(-10f * dt));
+                _flightTargetY += vIn * flightClimbSpeed * dt;
+                float groundY = SampleGroundHeight(transform.position);
+                float minY = groundY + 1.4f;
+                if (_flightTargetY < minY) _flightTargetY = Mathf.Lerp(_flightTargetY, minY, 1f - Mathf.Exp(-8f * dt));
+                _flightTargetY = Mathf.Clamp(_flightTargetY, -24f, 62f);
+                FlightAltitudeAboveGround = Mathf.Max(0f, transform.position.y - groundY);
+                float targetY = _flightTargetY + Mathf.Sin(Time.time * 2.4f) * 0.10f;
+                velocity.y = Mathf.Clamp((targetY - transform.position.y) * 6.0f, -18f, 18f);
                 _verticalVelocity = 0f;
             }
             else
             {
-                if (_controller.isGrounded && _verticalVelocity < 0f)
-                {
-                    _verticalVelocity = -2f;
-                }
-                _verticalVelocity += gravity * Time.deltaTime;
+                FlightAltitudeAboveGround = 0f;
+                if (_controller.isGrounded && _verticalVelocity < 0f) _verticalVelocity = -2f;
+                _verticalVelocity = Mathf.Max(_verticalVelocity + gravity * dt, -22f);
                 velocity.y = _verticalVelocity;
             }
 
-            _controller.Move(velocity * Time.deltaTime);
+            _controller.Move(velocity * dt);
+        }
+
+        private static float SampleGroundHeight(Vector3 pos)
+        {
+            float groundY = 0f;
+            if (Terrain.activeTerrain != null)
+                groundY = Terrain.activeTerrain.SampleHeight(pos) + Terrain.activeTerrain.transform.position.y;
+            if (Mathf.Abs(pos.x) <= 9.2f && Mathf.Abs(pos.z) <= 9.2f)
+                groundY = Mathf.Max(groundY, 0f);
+            return groundY;
         }
 
         private static Vector2 ReadMoveInput(Keyboard kb)

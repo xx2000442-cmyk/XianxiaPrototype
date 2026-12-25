@@ -75,6 +75,7 @@ namespace Xianxia.Runtime
             }
             if (spiritRingRenderer != null)
             {
+                spiritRingRenderer.enabled = brewing;
                 if (_ringMpb == null) _ringMpb = new MaterialPropertyBlock();
                 Color emCol;
                 if (!brewing) emCol = new Color(0.45f, 0.30f, 0.12f);

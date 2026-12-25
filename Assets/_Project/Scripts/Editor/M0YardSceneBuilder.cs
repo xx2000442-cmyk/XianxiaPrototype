@@ -43,23 +43,29 @@ namespace Xianxia.Editor
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
             var props = BuildInteriorProps(pavilion.root, mats);
             var f1Built = M0SecondFloorBuilder.Build(pavilion.root, mats.wood, mats.wallPlaster, mats.wallCap, mats.roof, mats.herbCabinet, mats.crate, mats.lanternPaper, mats.studyDesk, mats.meditationMat);
+            SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, props.furnace, f1Built.upperLantern, f1Built.upperWindowSpot, mats.wallCap, mats.lanternPaper);
+            lightingCtrl.exteriorScenicLights = scenicLights;
+            var f0Slabs = pavilion.floor0Slabs;
+            var f0NorthU = pavilion.floor0NorthU;
+            var f0WestU = pavilion.floor0WestU;
+            var f0EastU = pavilion.floor0EastU;
+            var f0Furn = props.furnRenderers;
+            M2NanoBananaRoomBuilder.ApplyToPavilion(pavilion.root, ref f0Slabs, ref f0NorthU, ref f0WestU, ref f0EastU, ref f0Furn, mats.pixelCultivatorMat);
             pavilion.floorLayer.roofRenderers = f1Built.roof;
             pavilion.floorLayer.floors = new[]
             {
                 new FloorLevelData
                 {
-                    floorSlabRenderers = pavilion.floor0Slabs,
+                    floorSlabRenderers = f0Slabs,
                     baseWallRenderers = pavilion.floor0Bases,
-                    furnitureRenderers = props.furnRenderers,
+                    furnitureRenderers = f0Furn,
                     southUpperWallRenderers = pavilion.floor0SouthU,
-                    northUpperWallRenderers = pavilion.floor0NorthU,
-                    eastUpperWallRenderers = pavilion.floor0EastU,
-                    westUpperWallRenderers = pavilion.floor0WestU
+                    northUpperWallRenderers = f0NorthU,
+                    eastUpperWallRenderers = f0EastU,
+                    westUpperWallRenderers = f0WestU
                 },
                 f1Built.floor1
             };
-            SpatialLightingController lightingCtrl = BuildAtmosphereLights(pavilion.root, sun, props.furnace, f1Built.upperLantern, f1Built.upperWindowSpot, mats.wallCap, mats.lanternPaper);
-            lightingCtrl.exteriorScenicLights = scenicLights;
             var playerRefs = BuildCultivatorPlayer(mats.cultivator, mats.wallPlaster, mats.wallCap, mats.bronze, mats.roof, mats.spiritSwordMat, mats.pixelCultivatorMat);
 
             var rigRefs = BuildCameraAndVolumes(playerRefs.root, props.furnace, profiles);

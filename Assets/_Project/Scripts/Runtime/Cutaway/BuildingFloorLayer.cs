@@ -175,7 +175,7 @@ namespace Xianxia.Runtime
             {
                 var r = renderers[i];
                 if (r == null) continue;
-                if (r.shadowCastingMode != ShadowCastingMode.On)
+                if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly)
                     r.shadowCastingMode = ShadowCastingMode.On;
                 r.SetPropertyBlock(cuttable ? _cutMpb : null);
             }

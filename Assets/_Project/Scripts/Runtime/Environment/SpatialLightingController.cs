@@ -93,7 +93,7 @@ namespace Xianxia.Runtime
                 sunEuler = new Vector3(54f, -38f, 0f), sunColor = new Color(1.0f, 0.975f, 0.925f),
                 outdoorSun = 1.95f, indoorSun = 1.55f,
                 outSky = new Color(0.50f, 0.68f, 0.92f), outEq = new Color(0.66f, 0.70f, 0.75f), outGnd = new Color(0.44f, 0.40f, 0.35f),
-                inSky = new Color(0.29f, 0.39f, 0.55f), inEq = new Color(0.37f, 0.39f, 0.43f), inGnd = new Color(0.25f, 0.21f, 0.17f),
+                inSky = new Color(0.46f, 0.54f, 0.66f), inEq = new Color(0.58f, 0.54f, 0.48f), inGnd = new Color(0.40f, 0.33f, 0.25f),
                 outFog = new Color(0.75f, 0.86f, 0.96f), inFog = new Color(0.64f, 0.73f, 0.82f),
                 outFogDensity = 0.0014f, inFogDensity = 0.0038f,
                 skyTint = new Color(0.50f, 0.52f, 0.55f), skyGround = new Color(0.58f, 0.66f, 0.76f),

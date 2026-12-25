@@ -34,8 +34,8 @@ namespace Xianxia.Editor
             Light sun = SetupLightingAndEnvironment();
 
             Transform envRoot = new GameObject("Environment").transform;
-            BuildCliffAndDistantMountains(envRoot, mats.stone, mats.cliff, mats.mountain);
-            BuildBambooClusters(envRoot, mats.bamboo, mats.bambooPole);
+            Terrain terrain = BuildCliffAndDistantMountains(envRoot, mats.stone);
+            BuildBambooClusters(envRoot, mats.bamboo, mats.bambooPole, terrain);
 
             var pavilion = BuildAlchemyPavilion(envRoot, mats);
             var props = BuildInteriorProps(pavilion.root, mats);
@@ -313,52 +313,42 @@ namespace Xianxia.Editor
             return comp;
         }
 
-        private static void BuildCliffAndDistantMountains(Transform parent, Material stone, Material cliff, Material mountain)
+        private static Terrain BuildCliffAndDistantMountains(Transform parent, Material stone)
         {
+            Terrain terrain = M0TerrainBuilder.BuildTerrain(parent);
+
             GameObject yard = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            yard.name = "CliffTerrace_24x24";
+            yard.name = "CliffTerrace_18x18";
             yard.transform.SetParent(parent, false);
-            yard.transform.position = new Vector3(0f, -0.5f, 0f);
-            yard.transform.localScale = new Vector3(24f, 1f, 24f);
+            yard.transform.position = new Vector3(0f, -0.35f, 0f);
+            yard.transform.localScale = new Vector3(18f, 0.7f, 18f);
             yard.GetComponent<Renderer>().sharedMaterial = stone;
-
-            GameObject baseRock = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            baseRock.name = "CliffDropOff";
-            baseRock.transform.SetParent(parent, false);
-            baseRock.transform.position = new Vector3(0f, -9f, 0f);
-            baseRock.transform.localScale = new Vector3(26f, 16f, 26f);
-            baseRock.GetComponent<Renderer>().sharedMaterial = cliff;
-
-            Vector3[] mPos = { new Vector3(-36, -6, 38), new Vector3(0, -2, 54), new Vector3(42, -5, 42), new Vector3(-48, -10, -10) };
-            Vector3[] mScale = { new Vector3(28, 30, 22), new Vector3(36, 42, 26), new Vector3(30, 34, 24), new Vector3(26, 26, 28) };
-            for (int i = 0; i < mPos.Length; i++)
-            {
-                GameObject peak = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                peak.name = $"DistantMountain_HLOD_{i}";
-                peak.transform.SetParent(parent, false);
-                peak.transform.position = mPos[i];
-                peak.transform.localScale = mScale[i];
-                peak.transform.rotation = Quaternion.Euler(0f, 18f * i, 0f);
-                Object.DestroyImmediate(peak.GetComponent<Collider>());
-                peak.GetComponent<Renderer>().sharedMaterial = mountain;
-            }
+            return terrain;
         }
 
-        private static void BuildBambooClusters(Transform parent, Material leafMat, Material poleMat)
+        private static void BuildBambooClusters(Transform parent, Material leafMat, Material poleMat, Terrain terrain)
         {
             Transform grp = new GameObject("BambooClusters").transform;
             grp.SetParent(parent, false);
-            Vector3[] spots = {
-                new Vector3(-7.5f, 0, -5.5f), new Vector3(-8.8f, 0, -2.5f), new Vector3(7.2f, 0, -5.8f),
-                new Vector3(8.5f, 0, -2.2f), new Vector3(-6.2f, 0, 7.2f), new Vector3(6.8f, 0, 7.0f),
-                new Vector3(-3.6f, 0, -8.5f), new Vector3(3.4f, 0, -8.8f)
+            Vector2[] spots = {
+                new Vector2(-7.5f, -5.5f), new Vector2(-8.2f, -2.5f), new Vector2(7.2f, -5.8f),
+                new Vector2(8.2f, -2.2f), new Vector2(-6.2f, 7.2f), new Vector2(6.8f, 7.0f),
+                new Vector2(-3.6f, -8.2f), new Vector2(3.4f, -8.2f),
+                new Vector2(-12f, -16f), new Vector2(-15f, -30f), new Vector2(13f, -8f),
+                new Vector2(18f, 6f), new Vector2(25f, 13f), new Vector2(-14f, 12f),
+                new Vector2(14f, 12f), new Vector2(-22f, -4f), new Vector2(22f, -12f),
+                new Vector2(-8f, 16f), new Vector2(8f, 18f), new Vector2(-24f, -36f)
             };
             for (int i = 0; i < spots.Length; i++)
             {
+                bool insideYard = Mathf.Abs(spots[i].x) <= 8.8f && Mathf.Abs(spots[i].y) <= 8.8f;
+                float groundY = insideYard ? 0f : M0TerrainBuilder.SampleWorldHeight(terrain, spots[i].x, spots[i].y);
+                Vector3 basePos = new Vector3(spots[i].x, groundY, spots[i].y);
+
                 GameObject stalk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 stalk.name = $"BambooPole_{i}";
                 stalk.transform.SetParent(grp, false);
-                stalk.transform.position = spots[i] + new Vector3(0f, 2.4f, 0f);
+                stalk.transform.position = basePos + new Vector3(0f, 2.4f, 0f);
                 stalk.transform.localScale = new Vector3(0.18f, 2.4f, 0.18f);
                 stalk.GetComponent<Renderer>().sharedMaterial = poleMat;
 
@@ -367,7 +357,7 @@ namespace Xianxia.Editor
                     GameObject crown = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     crown.name = $"BambooCrown_{i}_{q}";
                     crown.transform.SetParent(grp, false);
-                    crown.transform.position = spots[i] + new Vector3(q == 0 ? 0f : 0.45f, 4.15f + q * 0.55f, 0f);
+                    crown.transform.position = basePos + new Vector3(q == 0 ? 0f : 0.45f, 4.15f + q * 0.55f, 0f);
                     crown.transform.localScale = q == 0 ? new Vector3(2.2f, 0.55f, 1.8f) : new Vector3(1.5f, 0.42f, 1.3f);
                     crown.transform.rotation = Quaternion.Euler(q * 6f, i * 28f + q * 35f, q == 0 ? 4f : -5f);
                     Object.DestroyImmediate(crown.GetComponent<Collider>());

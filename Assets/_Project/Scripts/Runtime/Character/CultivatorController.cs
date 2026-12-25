@@ -94,7 +94,22 @@ namespace Xianxia.Runtime
 
             if (_isFlying)
             {
-                float targetY = flightHeight + Mathf.Sin(Time.time * 2.2f) * 0.12f;
+                if (kb != null)
+                {
+                    if (kb.spaceKey.isPressed) flightHeight += 7.5f * Time.deltaTime;
+                    if (kb.leftCtrlKey.isPressed || kb.cKey.isPressed) flightHeight -= 7.5f * Time.deltaTime;
+                    flightHeight = Mathf.Clamp(flightHeight, 1.8f, 36f);
+                }
+                float groundY = 0f;
+                if (Terrain.activeTerrain != null)
+                {
+                    groundY = Terrain.activeTerrain.SampleHeight(transform.position) + Terrain.activeTerrain.transform.position.y;
+                }
+                if (Mathf.Abs(transform.position.x) <= 9.2f && Mathf.Abs(transform.position.z) <= 9.2f)
+                {
+                    groundY = Mathf.Max(groundY, 0f);
+                }
+                float targetY = groundY + flightHeight + Mathf.Sin(Time.time * 2.2f) * 0.12f;
                 velocity.y = (targetY - transform.position.y) * 5f;
                 _verticalVelocity = 0f;
             }

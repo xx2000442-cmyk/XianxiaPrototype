@@ -61,6 +61,11 @@ Shader "Xianxia/URP/MeadowStylizedTerrain"
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_REFLECTION
+            #pragma multi_compile _ _EXPOSURE
             #pragma multi_compile_fog
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -119,7 +124,7 @@ Shader "Xianxia/URP/MeadowStylizedTerrain"
                 surfaceData.albedo = albedo;
                 surfaceData.alpha = 1.0;
                 surfaceData.metallic = 0.0;
-                surfaceData.smoothness = lerp(_Smoothness, 0.56, wetTerrain);
+                surfaceData.smoothness = lerp(_Smoothness, lerp(0.42, 0.78, w.g), wetTerrain);
                 surfaceData.occlusion = 1.0;
                 surfaceData.normalTS = half3(0, 0, 1);
 
@@ -200,13 +205,14 @@ Shader "Xianxia/URP/MeadowStylizedTerrain"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #pragma multi_compile _ _WRITE_SMOOTHNESS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float2 uv : TEXCOORD1; };
             Varyings DNVert(Attributes input)
             {
                 Varyings o = (Varyings)0;
                 o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                o.uv = input.uv;
                 return o;
             }
             void DNFrag(Varyings input, out half4 outNormalWS : SV_Target0
@@ -217,7 +223,9 @@ Shader "Xianxia/URP/MeadowStylizedTerrain"
             {
                 half smooth = 0.0;
                 #if defined(_WRITE_SMOOTHNESS)
-                    smooth = _Smoothness;
+                    half4 ctrl = SAMPLE_TEXTURE2D(_Control, sampler_Control, input.uv);
+                    half wPath = ctrl.g / max(ctrl.r + ctrl.g + ctrl.b + ctrl.a, 1e-4);
+                    smooth = lerp(_Smoothness, lerp(0.42, 0.78, wPath), saturate(_WeatherWetness) * (1.0 - _MeadowSeasonSnow));
                 #endif
                 outNormalWS = half4(PackNormalWSToTexture(normalize(input.normalWS)), smooth);
                 #ifdef _WRITE_RENDERING_LAYERS

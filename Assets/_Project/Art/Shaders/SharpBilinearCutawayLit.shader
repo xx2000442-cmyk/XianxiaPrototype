@@ -106,6 +106,16 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
             return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
         }
 
+        half ComputeExteriorWetSmoothness(float3 posWS, half3 normalWS, half baseSmooth, out half wetMask, out half puddleMask)
+        {
+            wetMask = saturate(_WeatherWetness) * _ExteriorDimStrength;
+            half upward = smoothstep(0.65, 0.92, normalWS.y);
+            half pNoise = SmoothValueNoise(posWS.xz * 0.42) * 0.65 + SmoothValueNoise(posWS.xz * 1.15 + float2(3.7, -2.1)) * 0.35;
+            puddleMask = wetMask * upward * smoothstep(0.36, 0.72, pNoise);
+            half wetSmooth = lerp(baseSmooth, 0.80, wetMask * 0.78);
+            return lerp(wetSmooth, 0.94, puddleMask);
+        }
+
         half ApplyDitherCutaway(float3 positionWS, float2 screenPixelPos)
         {
             half rimFactor = 0.0;
@@ -262,8 +272,9 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 #endif
 
                 half extMask = saturate(_IndoorExteriorDim) * _ExteriorDimStrength;
-                half wet = saturate(_WeatherWetness) * _ExteriorDimStrength;
-                tex.rgb *= lerp(1.0, 0.74, wet);
+                half wet, puddleMask;
+                half wetSmooth = ComputeExteriorWetSmoothness(input.positionWS, normalize(input.normalWS), _Smoothness, wet, puddleMask);
+                tex.rgb *= lerp(1.0, 0.74, wet) * lerp(1.0, 0.84, puddleMask);
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
                 inputData.normalWS = normalize(input.normalWS);
@@ -271,9 +282,8 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 float3 dndu = ddx(inputData.normalWS);
                 float3 dndv = ddy(inputData.normalWS);
                 half normalVariance = saturate(0.25 * (dot(dndu, dndu) + dot(dndv, dndv)));
-                half rough = 1.0 - _Smoothness;
+                half rough = 1.0 - wetSmooth;
                 rough = sqrt(saturate(rough * rough + min(2.0 * normalVariance, 0.18)));
-                rough = lerp(rough, 0.18, wet * 0.85);
 
                 SurfaceData surfaceData = (SurfaceData)0;
                 surfaceData.albedo = tex.rgb;
@@ -292,6 +302,7 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
 
                 URP_LIGHT_ACCUM4 color = UniversalFragmentPBR(
                     inputData, surfaceData, false, true, false, false, true, false, true);
+                color.rgb += half3(0.32, 0.40, 0.56) * (_WeatherLightningFlash * _ExteriorDimStrength * tex.rgb * 0.50);
                 color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
 
                 if (_PixelSpecularSteps > 0.5 && _PixelSpecularStrength > 0.001)
@@ -463,7 +474,8 @@ Shader "Xianxia/URP/SharpBilinearCutawayLit"
                 #endif
                 half smoothnessOut = 0.0;
                 #if defined(_WRITE_SMOOTHNESS)
-                    smoothnessOut = _Smoothness;
+                    half wetTmp, puddleTmp;
+                    smoothnessOut = ComputeExteriorWetSmoothness(input.positionWS, normalize(input.normalWS), _Smoothness, wetTmp, puddleTmp);
                 #endif
                 outNormalWS = half4(PackNormalWSToTexture(normalize(input.normalWS)), smoothnessOut);
                 #ifdef _WRITE_RENDERING_LAYERS

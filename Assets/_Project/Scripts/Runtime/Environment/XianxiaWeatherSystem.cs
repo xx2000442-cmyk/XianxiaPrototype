@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 using Xianxia.Core;
 
 namespace Xianxia.Runtime
@@ -34,7 +35,7 @@ namespace Xianxia.Runtime
 
         private struct WeatherParams
         {
-            public float cloudCov, cloudDark, rain, windMult, gustBonus, turbBonus, sunMult, skyDim, fogAdd, fogTintW, lanternAdd;
+            public float cloudCov, cloudDark, rain, windMult, gustBonus, turbBonus, sunMult, skyDim, fogAdd, fogTintW, lanternAdd, shadowStrength, volumeWeight;
             public Color fogTint;
         }
 
@@ -43,6 +44,8 @@ namespace Xianxia.Runtime
         public SpatialLightingController lighting;
         public MeadowSeasonController meadowSeason;
         public XianxiaCameraRig cameraRig;
+        public Volume weatherVolume;
+        public ReflectionProbe courtyardReflectionProbe;
         public Transform followTarget;
         public ParticleSystem rainParticles;
         public ParticleSystem rainSplashParticles;
@@ -70,6 +73,9 @@ namespace Xianxia.Runtime
         private bool _init;
         private Vector2 _cloudScrollXZ;
         private float _wetness, _lightningFlash, _lightningTimer = 7f, _thunderDelay = -1f, _autoTimer = 45f;
+        private float _probeRefreshCooldown, _lastProbeCloudDark = -1f;
+        private TimeOfDayPreset _lastProbeTod = TimeOfDayPreset.Noon;
+        private bool _probeInitialRendered;
         private string _toastText;
         private float _toastTimer;
         private AudioSource _rainAudio;
@@ -78,10 +84,10 @@ namespace Xianxia.Runtime
 
         private static WeatherParams GetPreset(WeatherPreset p) => p switch
         {
-            WeatherPreset.Cloudy => new WeatherParams { cloudCov = 0.66f, cloudDark = 0.35f, rain = 0f, windMult = 1.45f, gustBonus = 1.2f, turbBonus = 0.8f, sunMult = 0.72f, skyDim = 0.86f, fogAdd = 0.0005f, fogTintW = 0.35f, lanternAdd = 1.2f, fogTint = new Color(0.56f, 0.63f, 0.72f) },
-            WeatherPreset.Drizzle => new WeatherParams { cloudCov = 0.80f, cloudDark = 0.58f, rain = 0.48f, windMult = 1.85f, gustBonus = 2.2f, turbBonus = 1.6f, sunMult = 0.52f, skyDim = 0.74f, fogAdd = 0.0014f, fogTintW = 0.58f, lanternAdd = 2.6f, fogTint = new Color(0.42f, 0.49f, 0.58f) },
-            WeatherPreset.Storm => new WeatherParams { cloudCov = 0.93f, cloudDark = 0.82f, rain = 1.0f, windMult = 2.95f, gustBonus = 4.8f, turbBonus = 3.2f, sunMult = 0.34f, skyDim = 0.60f, fogAdd = 0.0026f, fogTintW = 0.78f, lanternAdd = 4.4f, fogTint = new Color(0.24f, 0.30f, 0.39f) },
-            _ => new WeatherParams { cloudCov = 0.38f, cloudDark = 0.10f, rain = 0f, windMult = 1.0f, gustBonus = 0f, turbBonus = 0f, sunMult = 1.0f, skyDim = 1.0f, fogAdd = 0f, fogTintW = 0f, lanternAdd = 0f, fogTint = new Color(0.75f, 0.86f, 0.96f) }
+            WeatherPreset.Cloudy => new WeatherParams { cloudCov = 0.66f, cloudDark = 0.35f, rain = 0f, windMult = 1.45f, gustBonus = 1.2f, turbBonus = 0.8f, sunMult = 0.72f, skyDim = 0.86f, fogAdd = 0.0005f, fogTintW = 0.35f, lanternAdd = 1.2f, shadowStrength = 0.62f, volumeWeight = 0.28f, fogTint = new Color(0.56f, 0.63f, 0.72f) },
+            WeatherPreset.Drizzle => new WeatherParams { cloudCov = 0.80f, cloudDark = 0.58f, rain = 0.48f, windMult = 1.85f, gustBonus = 2.2f, turbBonus = 1.6f, sunMult = 0.52f, skyDim = 0.74f, fogAdd = 0.0014f, fogTintW = 0.58f, lanternAdd = 2.6f, shadowStrength = 0.44f, volumeWeight = 0.65f, fogTint = new Color(0.42f, 0.49f, 0.58f) },
+            WeatherPreset.Storm => new WeatherParams { cloudCov = 0.93f, cloudDark = 0.82f, rain = 1.0f, windMult = 2.95f, gustBonus = 4.8f, turbBonus = 3.2f, sunMult = 0.34f, skyDim = 0.60f, fogAdd = 0.0026f, fogTintW = 0.78f, lanternAdd = 4.4f, shadowStrength = 0.26f, volumeWeight = 1.00f, fogTint = new Color(0.24f, 0.30f, 0.39f) },
+            _ => new WeatherParams { cloudCov = 0.38f, cloudDark = 0.10f, rain = 0f, windMult = 1.0f, gustBonus = 0f, turbBonus = 0f, sunMult = 1.0f, skyDim = 1.0f, fogAdd = 0f, fogTintW = 0f, lanternAdd = 0f, shadowStrength = 1.00f, volumeWeight = 0.00f, fogTint = new Color(0.75f, 0.86f, 0.96f) }
         };
 
         public void SetWeatherImmediate(WeatherPreset preset)
@@ -92,6 +98,7 @@ namespace Xianxia.Runtime
             _lightningFlash = 0f;
             _init = true;
             PushAll(0.02f);
+            RefreshCourtyardProbe(true);
         }
 
         private void OnEnable()
@@ -116,6 +123,8 @@ namespace Xianxia.Runtime
             if (lighting == null) lighting = Object.FindAnyObjectByType<SpatialLightingController>();
             if (meadowSeason == null) meadowSeason = Object.FindAnyObjectByType<MeadowSeasonController>();
             if (cameraRig == null) cameraRig = Object.FindAnyObjectByType<XianxiaCameraRig>();
+            if (weatherVolume == null) { var go = GameObject.Find("Vol_Weather"); if (go != null) weatherVolume = go.GetComponent<Volume>(); }
+            if (courtyardReflectionProbe == null) { var go = GameObject.Find("Courtyard_ReflectionProbe"); if (go != null) courtyardReflectionProbe = go.GetComponent<ReflectionProbe>(); }
         }
 
         private void EnsureAudio()
@@ -163,6 +172,8 @@ namespace Xianxia.Runtime
             _cur.fogAdd = Mathf.Lerp(_cur.fogAdd, tgt.fogAdd, k);
             _cur.fogTintW = Mathf.Lerp(_cur.fogTintW, tgt.fogTintW, k);
             _cur.lanternAdd = Mathf.Lerp(_cur.lanternAdd, tgt.lanternAdd, k);
+            _cur.shadowStrength = Mathf.Lerp(_cur.shadowStrength, tgt.shadowStrength, k);
+            _cur.volumeWeight = Mathf.Lerp(_cur.volumeWeight, tgt.volumeWeight, k);
             _cur.fogTint = Color.Lerp(_cur.fogTint, tgt.fogTint, k);
 
             if (Application.isPlaying)
@@ -215,12 +226,35 @@ namespace Xianxia.Runtime
                 fluidWind.weatherRainIntensity = _cur.rain;
             }
             if (lighting != null)
-                lighting.SetWeatherModulation(_cur.sunMult, _cur.skyDim, _cur.fogAdd, _cur.fogTint, _cur.fogTintW, _cur.lanternAdd, _lightningFlash);
+                lighting.SetWeatherModulation(_cur.sunMult, _cur.skyDim, _cur.fogAdd, _cur.fogTint, _cur.fogTintW, _cur.lanternAdd, _lightningFlash, _cur.shadowStrength);
+            if (weatherVolume != null)
+            {
+                float indoorW = cameraRig != null ? cameraRig.IndoorDimWeight : 0f;
+                weatherVolume.weight = Mathf.Clamp01(_cur.volumeWeight * (1f - indoorW));
+            }
             if (meadowSeason != null)
                 meadowSeason.cloudShadowStrength = Mathf.Lerp(0.78f, 0.42f, _cur.cloudDark);
 
+            if (Application.isPlaying)
+            {
+                _probeRefreshCooldown = Mathf.Max(0f, _probeRefreshCooldown - dt);
+                RefreshCourtyardProbe(!_probeInitialRendered);
+            }
             UpdateRainSystems(windXZ);
             UpdateRainAudio(dt);
+        }
+
+        public void RefreshCourtyardProbe(bool force)
+        {
+            if (courtyardReflectionProbe == null || !courtyardReflectionProbe.enabled) return;
+            TimeOfDayPreset tod = lighting != null ? lighting.currentTimeOfDay : TimeOfDayPreset.Noon;
+            bool changed = Mathf.Abs(_cur.cloudDark - _lastProbeCloudDark) > 0.08f || tod != _lastProbeTod;
+            if (!force && (_probeRefreshCooldown > 0f || _lightningFlash > 0.05f || !changed)) return;
+            _lastProbeCloudDark = _cur.cloudDark;
+            _lastProbeTod = tod;
+            _probeInitialRendered = true;
+            _probeRefreshCooldown = 1.25f;
+            courtyardReflectionProbe.RenderProbe();
         }
 
         private void UpdateRainSystems(Vector2 windXZ)

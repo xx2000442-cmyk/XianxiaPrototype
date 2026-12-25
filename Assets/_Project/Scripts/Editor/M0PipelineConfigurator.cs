@@ -216,7 +216,7 @@ namespace Xianxia.Editor
 
         public static void ConfigureSsrOverride(
             ScreenSpaceReflectionVolumeSettings ssr,
-            float strength, float minSmooth, float fadeStart)
+            float strength, float minSmooth, float fadeStart, bool reflectSky = false)
         {
             ssr.mode.overrideState = true;
             ssr.mode.value = ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly;
@@ -249,7 +249,7 @@ namespace Xianxia.Editor
             ssr.screenEdgeFadeDistance.overrideState = true;
             ssr.screenEdgeFadeDistance.value = 0.18f;
             ssr.reflectSky.overrideState = true;
-            ssr.reflectSky.value = false;
+            ssr.reflectSky.value = reflectSky;
             ssr.temporalFiltering.overrideState = true;
             ssr.temporalFiltering.value = true;
             ssr.baseBlendFactor.overrideState = true;
@@ -282,7 +282,8 @@ namespace Xianxia.Editor
             VolumetricFogVolumeComponent vol,
             float density, float heightDensity, float baseHeight, float heightFalloff,
             float maxDist, int steps, float anisotropy, float sunScatter,
-            float ambientScatter, float noiseStrength, float localScatter, float maxOpacity)
+            float ambientScatter, float noiseStrength, float localScatter, float maxOpacity,
+            Color? fogTint = null)
         {
             vol.enabled.overrideState = true; vol.enabled.value = true;
             vol.density.overrideState = true; vol.density.value = density;
@@ -294,7 +295,7 @@ namespace Xianxia.Editor
             vol.anisotropy.overrideState = true; vol.anisotropy.value = anisotropy;
             vol.sunScatterIntensity.overrideState = true; vol.sunScatterIntensity.value = sunScatter;
             vol.ambientScatterIntensity.overrideState = true; vol.ambientScatterIntensity.value = ambientScatter;
-            vol.fogTint.overrideState = true; vol.fogTint.value = new Color(0.86f, 0.94f, 1.0f, 1f);
+            vol.fogTint.overrideState = true; vol.fogTint.value = fogTint ?? new Color(0.86f, 0.94f, 1.0f, 1f);
             vol.noiseStrength.overrideState = true; vol.noiseStrength.value = noiseStrength;
             vol.noiseScale.overrideState = true; vol.noiseScale.value = 0.045f;
             vol.localLightScatter.overrideState = true; vol.localLightScatter.value = localScatter;
@@ -302,15 +303,15 @@ namespace Xianxia.Editor
             EditorUtility.SetDirty(vol);
         }
 
-        public static void BuildSceneProbes(Transform pavilion)
+        public static ReflectionProbe BuildSceneProbes(Transform pavilion)
         {
             CreateReflectionProbe("Pavilion_F0_ReflectionProbe", pavilion,
-                new Vector3(0f, 1.8f, 0f), new Vector3(8.4f, 3.6f, 7.4f), 1.2f, 2);
+                new Vector3(0f, 1.8f, 0f), new Vector3(8.4f, 3.6f, 7.4f), 1.2f, 2, false);
             CreateReflectionProbe("Pavilion_F1_ReflectionProbe", pavilion,
-                new Vector3(0f, 5.0f, 0f), new Vector3(8.4f, 3.4f, 7.4f), 1.0f, 2);
+                new Vector3(0f, 5.0f, 0f), new Vector3(8.4f, 3.4f, 7.4f), 1.0f, 2, false);
             Transform courtyardParent = pavilion.parent != null ? pavilion.parent : pavilion;
-            CreateReflectionProbe("Courtyard_ReflectionProbe", courtyardParent,
-                new Vector3(0f, 2.5f, -2.0f), new Vector3(28f, 12f, 28f), 3.0f, 1);
+            ReflectionProbe courtyardProbe = CreateReflectionProbe("Courtyard_ReflectionProbe", courtyardParent,
+                new Vector3(0f, 2.5f, -2.0f), new Vector3(28f, 12f, 28f), 3.0f, 1, true);
 
             var lpgGo = new GameObject("Pavilion_LightProbeGroup");
             lpgGo.transform.SetParent(pavilion, false);
@@ -333,24 +334,26 @@ namespace Xianxia.Editor
                     foreach (float x in outX)
                         positions[idx++] = new Vector3(x, y, z);
             lpg.probePositions = positions;
+            return courtyardProbe;
         }
 
-        private static void CreateReflectionProbe(
-            string name, Transform parent, Vector3 localPos, Vector3 size, float blendDistance, int importance)
+        private static ReflectionProbe CreateReflectionProbe(
+            string name, Transform parent, Vector3 localPos, Vector3 size, float blendDistance, int importance, bool dynamicWeather)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
             var rp = go.AddComponent<ReflectionProbe>();
             rp.mode = ReflectionProbeMode.Realtime;
-            rp.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            rp.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            rp.refreshMode = dynamicWeather ? ReflectionProbeRefreshMode.ViaScripting : ReflectionProbeRefreshMode.OnAwake;
+            rp.timeSlicingMode = dynamicWeather ? ReflectionProbeTimeSlicingMode.IndividualFaces : ReflectionProbeTimeSlicingMode.NoTimeSlicing;
             rp.hdr = true;
             rp.boxProjection = true;
             rp.resolution = 256;
             rp.size = size;
             rp.blendDistance = blendDistance;
             rp.importance = importance;
+            return rp;
         }
 
         private static void SetInt(SerializedObject so, string name, int value)

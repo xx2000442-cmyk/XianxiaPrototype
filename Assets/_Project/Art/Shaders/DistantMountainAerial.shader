@@ -31,6 +31,9 @@ Shader "Xianxia/URP/DistantMountainAerial"
                 half _AerialStrength;
                 float _BaseMistHeight, _MistFalloff, _SummitStartY;
             CBUFFER_END
+            float _WeatherRainIntensity;
+            float _WeatherLightningFlash;
+            float _WeatherActive;
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 posWS : TEXCOORD0; float3 nWS : TEXCOORD1; };
             Varyings vert(Attributes input)
@@ -57,7 +60,9 @@ Shader "Xianxia/URP/DistantMountainAerial"
                 float baseMist = exp(-max(input.posWS.y - _BaseMistHeight, 0.0) * _MistFalloff);
                 col = lerp(col, unity_FogColor.rgb, saturate(baseMist * 0.85));
                 half3 aerialTarget = lerp(_AerialTint.rgb, unity_FogColor.rgb, 0.55);
-                col = lerp(col, aerialTarget, _AerialStrength);
+                half aerial = lerp(_AerialStrength, min(0.84, _AerialStrength + 0.30), saturate(_WeatherRainIntensity));
+                col = lerp(col, aerialTarget, aerial);
+                col += half3(0.35, 0.44, 0.62) * (_WeatherLightningFlash * 0.38);
                 return half4(col, 1.0);
             }
             ENDHLSL
@@ -91,10 +96,11 @@ Shader "Xianxia/URP/DistantMountainAerial"
             #pragma vertex vertDN
             #pragma fragment fragDN
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
             struct A { float4 pos : POSITION; float3 n : NORMAL; };
             struct V { float4 pos : SV_POSITION; float3 nWS : TEXCOORD0; };
             V vertDN(A i) { V o; o.pos = TransformObjectToHClip(i.pos.xyz); o.nWS = TransformObjectToWorldNormal(i.n); return o; }
-            half4 fragDN(V i) : SV_Target { return half4(NormalizeNormalPerPixel(i.nWS), 0.0); }
+            half4 fragDN(V i) : SV_Target { return half4(PackNormalWSToTexture(normalize(i.nWS)), 0.0); }
             ENDHLSL
         }
     }

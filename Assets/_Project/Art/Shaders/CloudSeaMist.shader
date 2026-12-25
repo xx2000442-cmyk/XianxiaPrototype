@@ -36,6 +36,10 @@ Shader "Xianxia/URP/CloudSeaMist"
                 float4 _DriftSpeed;
                 float _NoiseScale, _WaveAmp, _SoftDepth, _EdgeFade;
             CBUFFER_END
+            float4 _WeatherWindVecXZ;
+            float _WeatherRainIntensity;
+            float _WeatherLightningFlash;
+            float _WeatherActive;
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; };
             float Hash21(float2 p) { p = frac(p * float2(127.1, 311.7)); p += dot(p, p + 34.23); return frac(p.x * p.y); }
@@ -54,9 +58,10 @@ Shader "Xianxia/URP/CloudSeaMist"
             }
             float EvalCloud(float2 xz)
             {
-                float2 uv1 = xz * _NoiseScale + _Time.y * _DriftSpeed.xy;
+                float2 wOff = _WeatherActive > 0.5 ? (_WeatherWindVecXZ.xy * (_Time.y * 0.008)) : float2(0.0, 0.0);
+                float2 uv1 = xz * _NoiseScale + _Time.y * _DriftSpeed.xy - wOff;
                 float2 warp = float2(ValueNoise(uv1 * 0.8 + 3.1), ValueNoise(uv1 * 0.8 - 4.7)) - 0.5;
-                float2 uv2 = xz * (_NoiseScale * 1.48) - _Time.y * (_DriftSpeed.xy * 0.58) + warp * 0.85;
+                float2 uv2 = xz * (_NoiseScale * 1.48) - _Time.y * (_DriftSpeed.xy * 0.58) - wOff * 0.65 + warp * 0.85;
                 return smoothstep(0.32, 0.72, lerp(FbmCloud(uv1), FbmCloud(uv2), 0.46));
             }
             Varyings vert(Attributes input)
@@ -78,8 +83,8 @@ Shader "Xianxia/URP/CloudSeaMist"
                 float hg = pow(saturate(dot(viewDir, sunDir)), 5.0) * _SilverLining * (1.0 - billow * 0.45);
                 half3 sunClamped = min(_MainLightColor.rgb, half3(1.15, 1.08, 1.00));
                 half3 litCol = _CloudColor.rgb * max(sunClamped, unity_FogColor.rgb * 1.15);
-                half3 shdCol = _ShadowColor.rgb * max(unity_FogColor.rgb * 0.72, half3(0.14, 0.19, 0.28));
-                half3 col = lerp(shdCol, litCol, crestLit) + sunClamped * (hg * 0.65);
+                half3 shdCol = _ShadowColor.rgb * max(unity_FogColor.rgb * 0.72, half3(0.14, 0.19, 0.28)) * lerp(1.0, 0.52, saturate(_WeatherRainIntensity));
+                half3 col = lerp(shdCol, litCol, crestLit) + sunClamped * (hg * 0.65) + half3(0.45, 0.56, 0.72) * (_WeatherLightningFlash * 0.55);
                 float dist = length(input.positionWS - _WorldSpaceCameraPos);
                 col = lerp(col, unity_FogColor.rgb, saturate(dist * 0.0008));
 

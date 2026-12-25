@@ -41,7 +41,7 @@ namespace Xianxia.Runtime
             if (m_Material == null || !XianxiaWeatherSystem.CloudsEnabled) return;
             var cd = renderingData.cameraData;
             if (UniversalRenderer.IsOffscreenDepthTexture(ref cd)) return;
-            if (cd.cameraType != CameraType.Game && cd.cameraType != CameraType.SceneView) return;
+            if (cd.cameraType != CameraType.Game && cd.cameraType != CameraType.SceneView && cd.cameraType != CameraType.Reflection) return;
             if (cd.camera.orthographic) return;
             m_Pass.Setup(m_Material);
             renderer.EnqueuePass(m_Pass);
@@ -57,6 +57,7 @@ namespace Xianxia.Runtime
             private static readonly int IdLightParams = Shader.PropertyToID("_CloudLightningParams");
 
             private readonly MaterialPropertyBlock _mpbRay = new MaterialPropertyBlock();
+            private readonly MaterialPropertyBlock _mpbDenoise = new MaterialPropertyBlock();
             private readonly MaterialPropertyBlock _mpbComp = new MaterialPropertyBlock();
             private Material _material;
 
@@ -72,11 +73,23 @@ namespace Xianxia.Runtime
                 public Vector4 texel, alt, look, lightning;
             }
 
+            private sealed class DenoiseData
+            {
+                public Material mat;
+                public MaterialPropertyBlock mpb;
+                public TextureHandle inputTex;
+                public TextureHandle depthTex;
+                public Vector4 texel;
+            }
+
             private sealed class CompData
             {
                 public Material mat;
                 public MaterialPropertyBlock mpb;
                 public TextureHandle inputTex;
+                public TextureHandle depthTex;
+                public Vector4 texel;
+                public Vector4 alt;
             }
 
             public override void RecordRenderGraph(RenderGraph rg, ContextContainer frameData)
@@ -95,8 +108,11 @@ namespace Xianxia.Runtime
                 half.clearBuffer = false;
                 half.name = "_VolumetricCloudsHalf";
                 TextureHandle cloudHalf = rg.CreateTexture(half);
+                half.name = "_VolumetricCloudsSmooth";
+                TextureHandle cloudSmooth = rg.CreateTexture(half);
 
                 Vector4 texel = new Vector4(1f / half.width, 1f / half.height, half.width, half.height);
+                Vector4 altParams = new Vector4(62f, 175f, 0.000035f, 1800f);
                 Matrix4x4 proj = GL.GetGPUProjectionMatrix(camData.GetProjectionMatrix(0), true);
                 Matrix4x4 invVP = Matrix4x4.Inverse(proj * camData.GetViewMatrix(0));
 
@@ -104,7 +120,7 @@ namespace Xianxia.Runtime
                 {
                     pd.mat = _material; pd.mpb = _mpbRay; pd.depthTex = res.cameraDepthTexture;
                     pd.invVP = invVP; pd.texel = texel;
-                    pd.alt = new Vector4(62f, 175f, 0.000035f, 1800f);
+                    pd.alt = altParams;
                     pd.look = new Vector4(0.068f, 0.015f, 0.72f, XianxiaWeatherSystem.RainDarknessFallback);
                     pd.lightning = XianxiaWeatherSystem.LightningVector;
                     b.UseTexture(pd.depthTex, AccessFlags.Read);
@@ -121,16 +137,36 @@ namespace Xianxia.Runtime
                     });
                 }
 
+                using (var b = rg.AddRasterRenderPass<DenoiseData>("Volumetric Clouds Denoise", out var pd, profilingSampler))
+                {
+                    pd.mat = _material; pd.mpb = _mpbDenoise; pd.inputTex = cloudHalf;
+                    pd.depthTex = res.cameraDepthTexture; pd.texel = texel;
+                    b.UseTexture(pd.inputTex, AccessFlags.Read);
+                    b.UseTexture(pd.depthTex, AccessFlags.Read);
+                    b.SetRenderAttachment(cloudSmooth, 0, AccessFlags.WriteAll);
+                    b.SetRenderFunc(static (DenoiseData d, RasterGraphContext ctx) =>
+                    {
+                        d.mpb.Clear();
+                        d.mpb.SetTexture(IdInputTex, d.inputTex);
+                        d.mpb.SetVector(IdTexelSize, d.texel);
+                        ctx.cmd.DrawProcedural(Matrix4x4.identity, d.mat, 1, MeshTopology.Triangles, 3, 1, d.mpb);
+                    });
+                }
+
                 using (var b = rg.AddRasterRenderPass<CompData>("Volumetric Clouds Composite", out var pd, profilingSampler))
                 {
-                    pd.mat = _material; pd.mpb = _mpbComp; pd.inputTex = cloudHalf;
-                    b.UseTexture(cloudHalf, AccessFlags.Read);
+                    pd.mat = _material; pd.mpb = _mpbComp; pd.inputTex = cloudSmooth;
+                    pd.depthTex = res.cameraDepthTexture; pd.texel = texel; pd.alt = altParams;
+                    b.UseTexture(pd.inputTex, AccessFlags.Read);
+                    b.UseTexture(pd.depthTex, AccessFlags.Read);
                     b.SetRenderAttachment(res.activeColorTexture, 0, AccessFlags.ReadWrite);
                     b.SetRenderFunc(static (CompData d, RasterGraphContext ctx) =>
                     {
                         d.mpb.Clear();
                         d.mpb.SetTexture(IdInputTex, d.inputTex);
-                        ctx.cmd.DrawProcedural(Matrix4x4.identity, d.mat, 1, MeshTopology.Triangles, 3, 1, d.mpb);
+                        d.mpb.SetVector(IdTexelSize, d.texel);
+                        d.mpb.SetVector(IdAltParams, d.alt);
+                        ctx.cmd.DrawProcedural(Matrix4x4.identity, d.mat, 2, MeshTopology.Triangles, 3, 1, d.mpb);
                     });
                 }
             }

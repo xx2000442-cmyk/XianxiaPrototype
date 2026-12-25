@@ -77,6 +77,7 @@ namespace Xianxia.Runtime
         private DepthOfField _indoorDof;
 
         public SpatialCameraMode CurrentMode => _currentMode;
+        public float IndoorDimWeight => _indoorDimWeight;
         public bool IsFirstPersonRequested => _firstPersonRequested;
         public bool IsFirstPersonVisualActive => _firstPersonBlend > 0.65f;
 

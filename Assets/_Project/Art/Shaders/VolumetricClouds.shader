@@ -101,7 +101,7 @@ Shader "Hidden/Xianxia/URP/VolumetricClouds"
                 float3 rayVec = worldTarget - camPos;
                 float surfDist = isSky ? _CloudAltitudeParams.w : length(rayVec);
                 float3 rayDir = normalize(rayVec);
-                if (rayDir.y < 0.015) return half4(0.0, 0.0, 0.0, 0.0);
+                if (rayDir.y < 0.008) return half4(0.0, 0.0, 0.0, 0.0);
 
                 float minY = _CloudAltitudeParams.x;
                 float maxY = _CloudAltitudeParams.y;
@@ -155,16 +155,61 @@ Shader "Hidden/Xianxia/URP/VolumetricClouds"
                         float stepTrans = exp(-dens * stepLen);
                         accum += trans * sampleCol * (1.0 - stepTrans);
                         trans *= stepTrans;
-                        if (trans < 0.025) break;
+                        if (trans < 0.03) break;
                     }
                     t += stepLen;
                 }
 
                 float alpha = saturate(1.0 - trans);
-                float horizonFade = smoothstep(0.015, 0.14, rayDir.y);
+                float horizonFade = smoothstep(0.008, 0.14, rayDir.y);
                 alpha *= horizonFade;
                 accum *= horizonFade;
                 return half4(accum, alpha);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "VolumetricCloudDenoise"
+            ZTest Always ZWrite Off Cull Off
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex VertCloud
+            #pragma fragment FragCloudDenoise
+
+            half4 FragCloudDenoise(CloudVaryings input) : SV_Target
+            {
+                float cRaw = SampleSceneDepth(input.texcoord);
+                #if UNITY_REVERSED_Z
+                    bool cIsSky = cRaw <= 1e-6;
+                #else
+                    bool cIsSky = cRaw >= 0.999999;
+                #endif
+                float cEye = LinearEyeDepth(cRaw, _ZBufferParams);
+                float invSigma = 1.0 / max(cEye * 0.12, 6.0);
+                half4 accum = 0.0;
+                float wSum = 0.0;
+                [unroll] for (int dy = -1; dy <= 1; dy++)
+                {
+                    [unroll] for (int dx = -1; dx <= 1; dx++)
+                    {
+                        float2 uv = saturate(input.texcoord + float2(dx, dy) * _CloudTexelSize.xy);
+                        float nRaw = SampleSceneDepth(uv);
+                        #if UNITY_REVERSED_Z
+                            bool nIsSky = nRaw <= 1e-6;
+                        #else
+                            bool nIsSky = nRaw >= 0.999999;
+                        #endif
+                        float nEye = LinearEyeDepth(nRaw, _ZBufferParams);
+                        float g = (dx == 0 && dy == 0) ? 0.25 : ((dx == 0 || dy == 0) ? 0.125 : 0.0625);
+                        float dw = (cIsSky == nIsSky) ? (cIsSky ? 1.0 : exp(-abs(nEye - cEye) * invSigma)) : 0.0;
+                        float w = g * dw;
+                        accum += SAMPLE_TEXTURE2D_X(_CloudInputTex, sampler_CloudInputTex, uv) * w;
+                        wSum += w;
+                    }
+                }
+                return accum / max(wSum, 1e-4);
             }
             ENDHLSL
         }
@@ -181,7 +226,41 @@ Shader "Hidden/Xianxia/URP/VolumetricClouds"
 
             half4 FragCloudComposite(CloudVaryings input) : SV_Target
             {
-                return SAMPLE_TEXTURE2D_X(_CloudInputTex, sampler_CloudInputTex, input.texcoord);
+                float cRaw = SampleSceneDepth(input.texcoord);
+                #if UNITY_REVERSED_Z
+                    bool cIsSky = cRaw <= 1e-6;
+                #else
+                    bool cIsSky = cRaw >= 0.999999;
+                #endif
+                float cEye = LinearEyeDepth(cRaw, _ZBufferParams);
+                if (!cIsSky && cEye < _CloudAltitudeParams.x * 0.85) return half4(0.0, 0.0, 0.0, 0.0);
+
+                float invSigma = 1.0 / max(cEye * 0.10, 4.0);
+                float2 tc = input.texcoord * _CloudTexelSize.zw - 0.5;
+                float2 baseIdx = floor(tc);
+                float2 f = tc - baseIdx;
+                half4 accum = 0.0;
+                float wSum = 0.0;
+                [unroll] for (int dy = 0; dy <= 1; dy++)
+                {
+                    [unroll] for (int dx = 0; dx <= 1; dx++)
+                    {
+                        float2 uv = saturate((baseIdx + float2(dx, dy) + 0.5) * _CloudTexelSize.xy);
+                        float nRaw = SampleSceneDepth(uv);
+                        #if UNITY_REVERSED_Z
+                            bool nIsSky = nRaw <= 1e-6;
+                        #else
+                            bool nIsSky = nRaw >= 0.999999;
+                        #endif
+                        float nEye = LinearEyeDepth(nRaw, _ZBufferParams);
+                        float bw = (dx == 0 ? 1.0 - f.x : f.x) * (dy == 0 ? 1.0 - f.y : f.y);
+                        float dw = (cIsSky == nIsSky) ? (cIsSky ? 1.0 : exp(-abs(nEye - cEye) * invSigma)) : 0.001;
+                        float w = bw * dw + 1e-4;
+                        accum += SAMPLE_TEXTURE2D_X(_CloudInputTex, sampler_CloudInputTex, uv) * w;
+                        wSum += w;
+                    }
+                }
+                return accum / max(wSum, 1e-4);
             }
             ENDHLSL
         }

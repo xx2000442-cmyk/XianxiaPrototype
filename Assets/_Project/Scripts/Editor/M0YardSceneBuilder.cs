@@ -76,10 +76,11 @@ namespace Xianxia.Editor
             if (windCtrl != null) { windCtrl.followTarget = playerRefs.root; windCtrl.cultivator = playerRefs.controller; }
             var drakeCtrl = SpawnHexapodDrake(envRoot, terrain, playerRefs.root, playerRefs.controller, windCtrl);
             WireFlightAudioAndSlash(playerRefs.root.gameObject, playerRefs.controller, rigRefs.rig, windCtrl, drakeCtrl);
-            BuildWeatherSystem(envRoot, windCtrl, lightingCtrl, rigRefs.rig, playerRefs.root);
+            ReflectionProbe courtyardProbe = M0PipelineConfigurator.BuildSceneProbes(pavilion.root);
+            BuildWeatherSystem(envRoot, windCtrl, lightingCtrl, rigRefs.rig, rigRefs.weatherVol, courtyardProbe, playerRefs.root);
             if (playerRefs.visual != null) playerRefs.visual.cameraRig = rigRefs.rig;
 
-            IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs, playerRefs.controller, props.furnace);
+            IndoorZoneTrigger trigger = BuildIndoorTrigger(pavilion.root, pavilion.floorLayer, rigRefs.rig, rigRefs.globals, playerRefs.controller, props.furnace);
             M1AlchemySceneBuilder.Build(envRoot, terrain, props.furnace, playerRefs.controller, mats.stone);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -143,7 +144,7 @@ namespace Xianxia.Editor
 
         private struct VolumeProfileSet
         {
-            public VolumeProfile outdoor, indoor, flight;
+            public VolumeProfile outdoor, indoor, flight, weather;
         }
 
         private static MaterialSet CreateMaterials()
@@ -333,6 +334,30 @@ namespace Xianxia.Editor
                 M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0011f, 0.026f, -10f, 0.18f, 220f, 48, 0.76f, 1.50f, 0.16f, 0.38f, 0.45f, 0.42f);
                 var vig = AddOrGet<Vignette>(profile);
                 vig.intensity.overrideState = true; vig.intensity.value = 0.16f;
+            });
+
+            set.weather = CreateOrUpdateProfile(VolDir + "/Vol_Weather.asset", profile =>
+            {
+                var ssr = AddOrGet<ScreenSpaceReflectionVolumeSettings>(profile);
+                M0PipelineConfigurator.ConfigureSsrOverride(ssr, 0.96f, 0.36f, 0.48f, true);
+                var vfog = AddOrGet<VolumetricFogVolumeComponent>(profile);
+                M0PipelineConfigurator.ConfigureVolumetricFogOverride(vfog, 0.0065f, 0.042f, -9f, 0.14f, 175f, 44, 0.62f, 0.38f, 0.30f, 0.48f, 1.45f, 0.62f, new Color(0.58f, 0.68f, 0.80f, 1f));
+                var ca = AddOrGet<ColorAdjustments>(profile);
+                ca.postExposure.overrideState = true; ca.postExposure.value = 0.04f;
+                ca.contrast.overrideState = true; ca.contrast.value = 12f;
+                ca.saturation.overrideState = true; ca.saturation.value = -12f;
+                var st = AddOrGet<SplitToning>(profile);
+                st.shadows.overrideState = true; st.shadows.value = new Color(0.40f, 0.47f, 0.58f);
+                st.highlights.overrideState = true; st.highlights.value = new Color(0.50f, 0.53f, 0.56f);
+                var bl = AddOrGet<Bloom>(profile);
+                bl.threshold.overrideState = true; bl.threshold.value = 0.88f;
+                bl.intensity.overrideState = true; bl.intensity.value = 0.38f;
+                bl.scatter.overrideState = true; bl.scatter.value = 0.72f;
+                bl.highQualityFiltering.overrideState = true; bl.highQualityFiltering.value = true;
+                var flare = AddOrGet<ScreenSpaceLensFlare>(profile);
+                M0PipelineConfigurator.ConfigureLensFlareOverride(flare, 0.0f);
+                var vig = AddOrGet<Vignette>(profile);
+                vig.intensity.overrideState = true; vig.intensity.value = 0.22f;
             });
             return set;
         }
@@ -694,7 +719,7 @@ namespace Xianxia.Editor
             return (player.transform, ctrl, vis);
         }
 
-        private static (XianxiaCameraRig rig, CutawayShaderGlobals globals) BuildCameraAndVolumes(
+        private static (XianxiaCameraRig rig, CutawayShaderGlobals globals, Volume weatherVol) BuildCameraAndVolumes(
             Transform player, Transform furnace, VolumeProfileSet profiles)
         {
             GameObject camGo = new GameObject("Main Camera");
@@ -720,6 +745,7 @@ namespace Xianxia.Editor
             rig.outdoorVolume = CreateVolume("Vol_Outdoor", profiles.outdoor, 10, 1f);
             rig.indoorVolume = CreateVolume("Vol_Indoor", profiles.indoor, 20, 0f);
             rig.flightVolume = CreateVolume("Vol_Flight", profiles.flight, 30, 0f);
+            Volume weatherVol = CreateVolume("Vol_Weather", profiles.weather, 35, 0f);
 
             CutawayShaderGlobals globals = camGo.AddComponent<CutawayShaderGlobals>();
             globals.targetCamera = cam;
@@ -730,7 +756,7 @@ namespace Xianxia.Editor
             ambWind.windClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Audio/Ambience/Wind_GentleSunnyBreeze.mp3");
             ambWind.cameraRig = rig;
             ambWind.targetVolume = 0.42f;
-            return (rig, globals);
+            return (rig, globals, weatherVol);
         }
 
         private static Volume CreateVolume(string name, VolumeProfile profile, float priority, float weight)
@@ -746,7 +772,7 @@ namespace Xianxia.Editor
 
         private static IndoorZoneTrigger BuildIndoorTrigger(
             Transform pavilion, BuildingFloorLayer layer,
-            (XianxiaCameraRig rig, CutawayShaderGlobals globals) rigRefs,
+            XianxiaCameraRig rig, CutawayShaderGlobals globals,
             CultivatorController player, Transform furnaceAnchor)
         {
             GameObject go = new GameObject("IndoorZone_Trigger");
@@ -760,12 +786,10 @@ namespace Xianxia.Editor
             trigger.floorLevel = 0;
             trigger.pavilionOrigin = pavilion;
             trigger.buildingFloorLayer = layer;
-            trigger.cameraRig = rigRefs.rig;
-            trigger.cutawayGlobals = rigRefs.globals;
+            trigger.cameraRig = rig;
+            trigger.cutawayGlobals = globals;
             trigger.player = player;
             trigger.benchFocusAnchor = furnaceAnchor;
-
-            M0PipelineConfigurator.BuildSceneProbes(pavilion);
             return trigger;
         }
 
@@ -817,7 +841,7 @@ namespace Xianxia.Editor
 
         private static void BuildWeatherSystem(
             Transform envRoot, FluidWindFieldController windCtrl, SpatialLightingController lightingCtrl,
-            XianxiaCameraRig rig, Transform playerRoot)
+            XianxiaCameraRig rig, Volume weatherVol, ReflectionProbe courtyardProbe, Transform playerRoot)
         {
             var go = new GameObject("WeatherSystem");
             go.transform.SetParent(envRoot, false);
@@ -827,6 +851,8 @@ namespace Xianxia.Editor
             ws.lighting = lightingCtrl;
             ws.meadowSeason = Object.FindAnyObjectByType<MeadowSeasonController>();
             ws.cameraRig = rig;
+            ws.weatherVolume = weatherVol;
+            ws.courtyardReflectionProbe = courtyardProbe;
             ws.followTarget = playerRoot;
             ws.rainParticles = rain.drops;
             ws.rainSplashParticles = rain.splashes;

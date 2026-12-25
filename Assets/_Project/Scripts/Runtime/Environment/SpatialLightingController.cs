@@ -70,13 +70,15 @@ namespace Xianxia.Runtime
         private bool _moodInitialized;
 
         private float _weatherSunMult = 1f, _weatherSkyDim = 1f, _weatherFogAdd, _weatherFogTintW, _weatherLanternAdd, _weatherLightning;
+        private float _weatherShadowStrength = 1f;
         private Color _weatherFogTint = new Color(0.32f, 0.38f, 0.46f);
 
-        public void SetWeatherModulation(float sunMult, float skyDim, float fogAdd, Color fogTint, float fogTintWeight, float lanternAdd, float lightning)
+        public void SetWeatherModulation(float sunMult, float skyDim, float fogAdd, Color fogTint, float fogTintWeight, float lanternAdd, float lightning, float shadowStrength = 1f)
         {
             _weatherSunMult = sunMult; _weatherSkyDim = skyDim; _weatherFogAdd = fogAdd;
             _weatherFogTint = fogTint; _weatherFogTintW = Mathf.Clamp01(fogTintWeight);
             _weatherLanternAdd = lanternAdd; _weatherLightning = Mathf.Clamp01(lightning);
+            _weatherShadowStrength = Mathf.Clamp01(shadowStrength);
             ApplyCurrentLighting();
         }
 
@@ -198,6 +200,8 @@ namespace Xianxia.Runtime
                 directionalSun.color = Color.Lerp(_activeMood.sunColor, new Color(0.84f, 0.90f, 1.0f), _weatherLightning * 0.7f);
                 float outSun = _activeMood.outdoorSun * _weatherSunMult + _weatherLightning * 1.6f;
                 directionalSun.intensity = Mathf.Lerp(outSun, _activeMood.indoorSun, w);
+                float outShadow = Mathf.Lerp(_weatherShadowStrength, 0.88f, _weatherLightning);
+                directionalSun.shadowStrength = Mathf.Lerp(outShadow, 0.96f, w);
             }
 
             // Only update cloned skybox at runtime so Edit-mode asset stays clean Noon.

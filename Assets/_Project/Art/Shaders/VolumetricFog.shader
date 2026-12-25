@@ -25,6 +25,10 @@ Shader "Hidden/Xianxia/URP/VolumetricFog"
         float4 _VolLightColor[8];
         float4 _VolLightSpotDir[8];
         int _VolLightCount;
+        float4 _WeatherWindVecXZ;
+        float _WeatherRainIntensity;
+        float _WeatherLightningFlash;
+        float _WeatherActive;
 
         struct VolVaryings
         {
@@ -54,7 +58,8 @@ Shader "Hidden/Xianxia/URP/VolumetricFog"
 
         float Eval3DMist(float3 posWS, float scale)
         {
-            float3 p = posWS * scale + float3(_Time.y * 0.06, _Time.y * 0.015, _Time.y * 0.035);
+            float2 wind = _WeatherActive > 0.5 ? _WeatherWindVecXZ.xy : float2(1.4, 0.7);
+            float3 p = posWS * scale - float3(wind.x * _Time.y * 0.025, -_Time.y * 0.015, wind.y * _Time.y * 0.025);
             float w1 = sin(p.x + sin(p.z * 0.85)) * cos(p.z * 0.9 + p.y * 0.7);
             float w2 = sin(p.x * 1.9 - p.y * 1.3 + p.z * 1.6);
             return saturate(0.85 + w1 * 0.30 + w2 * 0.20) + 0.15;
@@ -118,12 +123,14 @@ Shader "Hidden/Xianxia/URP/VolumetricFog"
                     deviceDepth = deviceDepth * 2.0 - 1.0;
                 #endif
 
-                float3 worldTarget = ComputeWorldSpacePosition(input.texcoord, deviceDepth, _VolInvVP);
+                float safeDepth = isSky ? 0.5 : deviceDepth;
+                float3 worldTarget = ComputeWorldSpacePosition(input.texcoord, safeDepth, _VolInvVP);
                 float3 camPos = _WorldSpaceCameraPos;
                 float3 rayVec = worldTarget - camPos;
                 float distToSurface = length(rayVec);
                 float3 rayDir = rayVec / max(distToSurface, 1e-4);
-                float marchDist = isSky ? _VolScatterParams.x : min(distToSurface, _VolScatterParams.x);
+                float skyCap = _VolScatterParams.x * lerp(1.0, 0.42, saturate(rayDir.y * 1.8));
+                float marchDist = isSky ? skyCap : min(distToSurface, _VolScatterParams.x);
 
                 int steps = clamp((int)_VolScatterParams.y, 16, 64);
                 float stepLen = marchDist / steps;
@@ -146,12 +153,14 @@ Shader "Hidden/Xianxia/URP/VolumetricFog"
 
                     float heightFactor = exp(-max(posWS.y - _VolFogParams.z, 0.0) * _VolFogParams.w);
                     float mist = lerp(1.0, Eval3DMist(posWS, _VolExtraParams.z), _VolExtraParams.y);
-                    float sigmaT = (_VolFogParams.x + _VolFogParams.y * heightFactor) * mist;
+                    float rainBoost = 1.0 + saturate(_WeatherRainIntensity) * 0.25;
+                    float sigmaT = (_VolFogParams.x + _VolFogParams.y * heightFactor) * mist * rainBoost;
                     if (sigmaT <= 1e-5) continue;
 
                     half shadow = SampleSunShadow3D(posWS);
                     half3 localLit = EvalLocalLights(posWS) * _VolFogTint.a;
-                    half3 stepLight = sunColor * shadow + ambientColor + localLit;
+                    half3 flashScatter = half3(0.58, 0.72, 0.96) * (_WeatherLightningFlash * 0.55);
+                    half3 stepLight = sunColor * shadow + ambientColor + localLit + flashScatter;
 
                     float stepTrans = exp(-sigmaT * stepLen);
                     float integ = (1.0 - stepTrans) / max(sigmaT, 1e-5);
